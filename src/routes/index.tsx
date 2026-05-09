@@ -170,6 +170,12 @@ function Index() {
   );
 
   useEffect(() => {
+    if (activeCategory && !categories.some((item) => item.category === activeCategory)) {
+      setActiveCategory(null);
+    }
+  }, [activeCategory, categories]);
+
+  useEffect(() => {
     if (serviceZones.length === 0) {
       return;
     }
