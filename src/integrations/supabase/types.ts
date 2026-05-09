@@ -90,7 +90,7 @@ export type Database = {
           delivery_notes: string
           id: string
           item_count: number
-          neighborhood_id: string | null
+          neighborhood_id: string
           order_items: Json
           status: string
           total_price: number
@@ -103,7 +103,7 @@ export type Database = {
           delivery_notes: string
           id?: string
           item_count?: number
-          neighborhood_id?: string | null
+          neighborhood_id: string
           order_items?: Json
           status: string
           total_price: number
@@ -116,7 +116,7 @@ export type Database = {
           delivery_notes?: string
           id?: string
           item_count?: number
-          neighborhood_id?: string | null
+          neighborhood_id?: string
           order_items?: Json
           status?: string
           total_price?: number
@@ -145,7 +145,7 @@ export type Database = {
           created_at: string
           id: string
           is_active: boolean
-          neighborhood_id: string | null
+          neighborhood_id: string
           owner_name: string
           phone_number: string
           store_name: string
@@ -155,7 +155,7 @@ export type Database = {
           created_at?: string
           id?: string
           is_active?: boolean
-          neighborhood_id?: string | null
+          neighborhood_id: string
           owner_name: string
           phone_number: string
           store_name: string
@@ -165,7 +165,7 @@ export type Database = {
           created_at?: string
           id?: string
           is_active?: boolean
-          neighborhood_id?: string | null
+          neighborhood_id?: string
           owner_name?: string
           phone_number?: string
           store_name?: string
