@@ -326,24 +326,15 @@ function Index() {
       return;
     }
 
-    if (profile) {
-      setFullName((current) => (current.trim().length > 0 ? current : (profile.fullName ?? "")));
-      setDeliveryNotes((current) =>
-        current.trim().length > 0 ? current : (profile.savedInstructions ?? ""),
-      );
-
-      const profileLocation = resolveLocationByNeighborhoodId(profile.neighborhoodId);
-      if (profileLocation) {
-        applyLocation(profileLocation);
-        return;
-      }
-    }
-
     const persistedLocation = readPersistedLocation();
     if (persistedLocation) {
       applyLocation(persistedLocation);
 
-      if (customerSession?.phoneNumber && locationSyncRef.current !== `${customerSession.phoneNumber}:${persistedLocation.neighborhoodId}`) {
+      if (
+        customerSession?.phoneNumber &&
+        locationSyncRef.current !== `${customerSession.phoneNumber}:${persistedLocation.neighborhoodId}` &&
+        profile?.neighborhoodId !== persistedLocation.neighborhoodId
+      ) {
         locationSyncRef.current = `${customerSession.phoneNumber}:${persistedLocation.neighborhoodId}`;
         void syncCustomerNeighborhood({
           data: {
@@ -357,6 +348,19 @@ function Index() {
       }
 
       return;
+    }
+
+    if (profile) {
+      setFullName((current) => (current.trim().length > 0 ? current : (profile.fullName ?? "")));
+      setDeliveryNotes((current) =>
+        current.trim().length > 0 ? current : (profile.savedInstructions ?? ""),
+      );
+
+      const profileLocation = resolveLocationByNeighborhoodId(profile.neighborhoodId);
+      if (profileLocation) {
+        applyLocation(profileLocation);
+        return;
+      }
     }
 
     setIsLocationModalOpen(true);
