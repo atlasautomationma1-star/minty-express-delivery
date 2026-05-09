@@ -525,6 +525,7 @@ function Index() {
 
             <button
               aria-label="User profile"
+              onClick={() => setIsCustomerAuthModalOpen(true)}
               className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-card text-foreground transition hover:bg-muted"
             >
               <UserCircle2 className="size-5" />
@@ -824,6 +825,15 @@ function Index() {
             ) : (
               <>
                 <div className="flex-1 space-y-5 overflow-y-auto px-4 pb-28 pt-4">
+                  <section className="space-y-2 rounded-2xl border border-primary/30 bg-primary/10 p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-primary">Delivery Location</p>
+                    <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                      <MapPin className="size-4 text-primary" />
+                      <span>{selectedLocationLabel}</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">Locked from your onboarding selection</p>
+                  </section>
+
                   <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
                     <h3 className="text-sm font-semibold text-foreground">Delivery Details</h3>
                     <div className="space-y-2">
@@ -842,16 +852,15 @@ function Index() {
                       <label className="text-xs font-medium text-muted-foreground" htmlFor="phoneNumber">
                         Phone Number
                       </label>
-                      <div className="flex h-10 items-center overflow-hidden rounded-xl border border-input bg-background focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-ring/30">
+                      <div className="flex h-10 items-center overflow-hidden rounded-xl border border-input bg-muted/60">
                         <span className="px-3 text-sm font-medium text-muted-foreground">+212</span>
                         <input
                           id="phoneNumber"
-                          value={phoneNumber}
-                          onChange={(event) => setPhoneNumber(normalizeMoroccoPhoneInput(event.target.value))}
-                          placeholder="6XXXXXXXX"
+                          value={phoneNumber.replace(/^\+212/, "")}
                           inputMode="numeric"
                           autoComplete="tel"
-                          className="h-full w-full border-0 bg-transparent px-1.5 pr-3 text-sm outline-none"
+                          readOnly
+                          className="h-full w-full border-0 bg-transparent px-1.5 pr-3 text-sm text-foreground outline-none"
                         />
                       </div>
                     </div>
@@ -932,6 +941,89 @@ function Index() {
                 </div>
               </>
             )}
+          </section>
+        </div>
+      ) : null}
+
+      {isCustomerAuthModalOpen ? (
+        <div className="fixed inset-0 z-[95]">
+          <div className="absolute inset-0 bg-black/50" />
+          <section className="absolute inset-0 flex items-center justify-center px-4">
+            <div className="w-full max-w-md rounded-2xl border border-border bg-background p-5 shadow-2xl">
+              <h2 className="text-lg font-semibold text-foreground">Customer Login</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Sign in with your WhatsApp OTP to continue.</p>
+
+              {authStep === "phone" ? (
+                <div className="mt-4 space-y-3">
+                  <div className="space-y-2">
+                    <label htmlFor="customer-auth-phone" className="text-xs font-medium text-muted-foreground">
+                      Phone Number
+                    </label>
+                    <div className="flex h-11 items-center overflow-hidden rounded-xl border border-input bg-background focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-ring/30">
+                      <span className="px-3 text-sm font-medium text-muted-foreground">+212</span>
+                      <input
+                        id="customer-auth-phone"
+                        value={authPhoneInput}
+                        onChange={(event) => setAuthPhoneInput(normalizeMoroccoPhoneInput(event.target.value))}
+                        placeholder="6XXXXXXXX"
+                        inputMode="numeric"
+                        autoComplete="tel"
+                        className="h-full w-full border-0 bg-transparent px-1.5 pr-3 text-sm outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <Button
+                    variant="hero"
+                    className="w-full rounded-xl"
+                    onClick={sendCustomerOtp}
+                    disabled={!isAuthPhoneValid || isSendingAuthCode}
+                  >
+                    <MessageCircle className="size-4" />
+                    {isSendingAuthCode ? "Sending..." : "Send Code via WhatsApp"}
+                  </Button>
+                </div>
+              ) : (
+                <div className="mt-4 space-y-4">
+                  <p className="text-center text-sm text-muted-foreground">Enter the 4-digit code sent to WhatsApp</p>
+                  <div className="flex justify-center">
+                    <InputOTP
+                      value={authOtpCode}
+                      onChange={(value) => setAuthOtpCode(value.replace(/\D/g, "").slice(0, 4))}
+                      maxLength={4}
+                      inputMode="numeric"
+                    >
+                      <InputOTPGroup className="gap-2">
+                        <InputOTPSlot index={0} className="h-12 w-12 rounded-lg border border-input text-lg" />
+                        <InputOTPSlot index={1} className="h-12 w-12 rounded-lg border border-input text-lg" />
+                        <InputOTPSlot index={2} className="h-12 w-12 rounded-lg border border-input text-lg" />
+                        <InputOTPSlot index={3} className="h-12 w-12 rounded-lg border border-input text-lg" />
+                      </InputOTPGroup>
+                    </InputOTP>
+                  </div>
+
+                  <Button
+                    variant="hero"
+                    className="w-full rounded-xl"
+                    onClick={verifyCustomerOtpAndLogin}
+                    disabled={authOtpCode.length !== 4 || isVerifyingAuthOtp}
+                  >
+                    {isVerifyingAuthOtp ? "Verifying..." : "Verify & Login"}
+                  </Button>
+
+                  <Button
+                    variant="ghost"
+                    className="w-full"
+                    onClick={() => {
+                      setAuthStep("phone");
+                      setAuthOtpCode("");
+                    }}
+                  >
+                    Change phone number
+                  </Button>
+                </div>
+              )}
+            </div>
           </section>
         </div>
       ) : null}
