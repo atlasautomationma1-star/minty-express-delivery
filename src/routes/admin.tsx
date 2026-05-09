@@ -52,8 +52,8 @@ import {
 } from "@/components/ui/sidebar";
 import {
   type MasterProductEntity,
-  type VendorEntity,
 } from "@/lib/entities";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   formatMoroccoPhoneForPayload,
   isValidMoroccoPhone,
@@ -70,7 +70,15 @@ import {
   listMasterProducts,
   type MeasurementUnit,
 } from "@/lib/catalog.functions";
-import { createVendor, listVendors } from "@/lib/vendors.functions";
+import {
+  createVendor,
+  getVendorSalesAnalytics,
+  listVendors,
+  type AdminVendorRecord,
+  type VendorSalesAnalytics,
+  updateVendorActiveState,
+  updateVendorDetails,
+} from "@/lib/vendors.functions";
 
 type AdminTab = "overview" | "orders" | "vendors" | "service-zones" | "catalog" | "settings";
 
@@ -83,7 +91,13 @@ const navItems: Array<{ label: string; tab: AdminTab; icon: ComponentType<{ clas
   { label: "Settings", tab: "settings", icon: Settings },
 ];
 
-const initialVendors: VendorEntity[] = [];
+const initialVendors: AdminVendorRecord[] = [];
+const emptyVendorAnalytics: VendorSalesAnalytics = {
+  todaysRevenueMad: 0,
+  totalAllTimeSalesMad: 0,
+  totalCompletedOrders: 0,
+  lastFiveOrders: [],
+};
 
 const initialMasterProducts: MasterProductEntity[] = [];
 const measurementUnits: MeasurementUnit[] = ["Kg", "Liter", "Piece", "Pack"];
@@ -113,6 +127,9 @@ function AdminPage() {
   const { tab } = Route.useSearch();
   const fetchVendors = useServerFn(listVendors);
   const saveVendorToDatabase = useServerFn(createVendor);
+  const saveVendorDetails = useServerFn(updateVendorDetails);
+  const setVendorActiveState = useServerFn(updateVendorActiveState);
+  const fetchVendorSalesAnalytics = useServerFn(getVendorSalesAnalytics);
   const fetchServiceZones = useServerFn(listServiceZones);
   const saveCommune = useServerFn(createCommune);
   const saveNeighborhood = useServerFn(createNeighborhood);
@@ -145,7 +162,11 @@ function AdminPage() {
     ) ?? initialMasterProducts;
 
   const [isVendorPanelOpen, setIsVendorPanelOpen] = useState(false);
+  const [isManageVendorPanelOpen, setIsManageVendorPanelOpen] = useState(false);
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
+  const [isUpdatingVendorState, setIsUpdatingVendorState] = useState(false);
+  const [isUpdatingVendorDetails, setIsUpdatingVendorDetails] = useState(false);
+  const [selectedVendor, setSelectedVendor] = useState<AdminVendorRecord | null>(null);
 
   const [vendorForm, setVendorForm] = useState({
     storeName: "",
@@ -166,6 +187,21 @@ function AdminPage() {
     category: "Vegetables",
     measurementUnit: "Piece" as MeasurementUnit,
   });
+  const [manageVendorForm, setManageVendorForm] = useState({
+    vendorId: "",
+    storeName: "",
+    ownerName: "",
+    phoneNumber: "",
+    communeId: "",
+    neighborhoodId: "",
+    isActive: true,
+  });
+
+  const analyticsQuery = useQuery({
+    queryKey: ["admin", "vendor-analytics", selectedVendor?.id],
+    enabled: Boolean(isManageVendorPanelOpen && selectedVendor?.id),
+    queryFn: () => fetchVendorSalesAnalytics({ data: { vendorId: selectedVendor!.id } }),
+  });
 
   const activeVendorCount = useMemo(
     () => vendors.filter((vendor) => vendor.status === "Active").length,
@@ -180,6 +216,88 @@ function AdminPage() {
   const communeOptions = serviceZones;
   const neighborhoodOptions =
     communeOptions.find((commune) => commune.id === vendorForm.communeId)?.neighborhoods ?? [];
+  const manageNeighborhoodOptions =
+    communeOptions.find((commune) => commune.id === manageVendorForm.communeId)?.neighborhoods ?? [];
+
+  const openManageVendorPanel = (vendor: AdminVendorRecord) => {
+    const matchingCommune = serviceZones.find((commune) =>
+      commune.neighborhoods.some((neighborhood) => neighborhood.id === vendor.neighborhoodId),
+    );
+
+    setSelectedVendor(vendor);
+    setManageVendorForm({
+      vendorId: vendor.id,
+      storeName: vendor.storeName,
+      ownerName: vendor.ownerName,
+      phoneNumber: normalizeMoroccoPhoneInput(vendor.phoneNumber),
+      communeId: matchingCommune?.id ?? "",
+      neighborhoodId: vendor.neighborhoodId ?? "",
+      isActive: vendor.status === "Active",
+    });
+    setIsManageVendorPanelOpen(true);
+  };
+
+  const handleVendorActiveStateToggle = async (isActive: boolean) => {
+    if (!manageVendorForm.vendorId) {
+      return;
+    }
+
+    setIsUpdatingVendorState(true);
+    try {
+      await setVendorActiveState({
+        data: {
+          vendorId: manageVendorForm.vendorId,
+          isActive,
+        },
+      });
+
+      setManageVendorForm((current) => ({ ...current, isActive }));
+      await vendorsQuery.refetch();
+      toast.success(isActive ? "Vendor activated." : "Vendor suspended.");
+    } catch (error) {
+      console.error("Failed to update vendor state:", error);
+      toast.error("Failed to update vendor status.");
+    } finally {
+      setIsUpdatingVendorState(false);
+    }
+  };
+
+  const handleUpdateVendorDetails = async () => {
+    const normalizedPhone = normalizeMoroccoPhoneInput(manageVendorForm.phoneNumber);
+
+    if (
+      !manageVendorForm.vendorId ||
+      !manageVendorForm.storeName.trim() ||
+      !manageVendorForm.ownerName.trim() ||
+      !manageVendorForm.communeId ||
+      !manageVendorForm.neighborhoodId ||
+      !isValidMoroccoPhone(normalizedPhone)
+    ) {
+      toast.error("Please complete all vendor details before updating.");
+      return;
+    }
+
+    setIsUpdatingVendorDetails(true);
+    try {
+      await saveVendorDetails({
+        data: {
+          vendorId: manageVendorForm.vendorId,
+          storeName: manageVendorForm.storeName.trim(),
+          ownerName: manageVendorForm.ownerName.trim(),
+          phoneNumber: formatMoroccoPhoneForPayload(normalizedPhone),
+          neighborhoodId: manageVendorForm.neighborhoodId,
+        },
+      });
+
+      await vendorsQuery.refetch();
+      toast.success("Vendor details updated successfully.");
+    } catch (error) {
+      console.error("Failed to update vendor details:", error);
+      toast.error("Failed to update vendor details.");
+    } finally {
+      setIsUpdatingVendorDetails(false);
+    }
+  };
 
   const saveVendor = async () => {
     const normalizedPhone = normalizeMoroccoPhoneInput(vendorForm.phoneNumber);
@@ -313,6 +431,7 @@ function AdminPage() {
                   vendors={vendors}
                   isLoading={vendorsQuery.isLoading}
                   onAddVendor={() => setIsVendorPanelOpen(true)}
+                  onManageVendor={openManageVendorPanel}
                 />
               ) : null}
               {tab === "service-zones" ? (
@@ -457,6 +576,220 @@ function AdminPage() {
               Save Vendor
             </Button>
           </SheetFooter>
+        </SheetContent>
+      </Sheet>
+
+      <Sheet
+        open={isManageVendorPanelOpen}
+        onOpenChange={(open) => {
+          setIsManageVendorPanelOpen(open);
+          if (!open) {
+            setSelectedVendor(null);
+          }
+        }}
+      >
+        <SheetContent side="right" className="w-full max-w-2xl overflow-y-auto p-0">
+          <div className="sticky top-0 z-10 border-b border-border bg-background/95 px-6 py-5 backdrop-blur">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Vendor Profile & Management</p>
+                <h3 className="mt-1 text-lg font-semibold text-foreground">
+                  {manageVendorForm.storeName || selectedVendor?.storeName || "Vendor"}
+                </h3>
+              </div>
+              <div className="flex items-center gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {manageVendorForm.isActive ? "Active" : "Suspended"}
+                </span>
+                <Switch
+                  checked={manageVendorForm.isActive}
+                  disabled={isUpdatingVendorState || !manageVendorForm.vendorId}
+                  onCheckedChange={handleVendorActiveStateToggle}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="px-6 py-5">
+            <Tabs defaultValue="edit-details" className="space-y-4">
+              <TabsList className="grid w-full grid-cols-2 rounded-xl">
+                <TabsTrigger value="edit-details">Edit Details</TabsTrigger>
+                <TabsTrigger value="sales-analytics">Sales Analytics</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="edit-details" className="space-y-4">
+                <div className="space-y-2">
+                  <label htmlFor="manage-store-name" className="text-sm font-medium text-foreground">Store Name</label>
+                  <input
+                    id="manage-store-name"
+                    value={manageVendorForm.storeName}
+                    onChange={(event) =>
+                      setManageVendorForm((current) => ({
+                        ...current,
+                        storeName: event.target.value,
+                      }))
+                    }
+                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label htmlFor="manage-owner-name" className="text-sm font-medium text-foreground">Owner Name</label>
+                  <input
+                    id="manage-owner-name"
+                    value={manageVendorForm.ownerName}
+                    onChange={(event) =>
+                      setManageVendorForm((current) => ({
+                        ...current,
+                        ownerName: event.target.value,
+                      }))
+                    }
+                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label htmlFor="manage-phone-number" className="text-sm font-medium text-foreground">Phone Number</label>
+                  <div className="flex h-10 items-center overflow-hidden rounded-md border border-input bg-background focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-ring/30">
+                    <span className="px-3 text-sm font-medium text-muted-foreground">+212</span>
+                    <input
+                      id="manage-phone-number"
+                      value={manageVendorForm.phoneNumber}
+                      onChange={(event) =>
+                        setManageVendorForm((current) => ({
+                          ...current,
+                          phoneNumber: normalizeMoroccoPhoneInput(event.target.value),
+                        }))
+                      }
+                      placeholder="6XXXXXXXX"
+                      inputMode="numeric"
+                      autoComplete="tel"
+                      className="h-full w-full border-0 bg-transparent px-1.5 pr-3 text-sm outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <label htmlFor="manage-vendor-commune" className="text-sm font-medium text-foreground">Jamaa Tourabiya</label>
+                    <select
+                      id="manage-vendor-commune"
+                      value={manageVendorForm.communeId}
+                      onChange={(event) =>
+                        setManageVendorForm((current) => ({
+                          ...current,
+                          communeId: event.target.value,
+                          neighborhoodId: "",
+                        }))
+                      }
+                      className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+                    >
+                      <option value="">Select commune</option>
+                      {communeOptions.map((commune) => (
+                        <option key={commune.id} value={commune.id}>
+                          {commune.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label htmlFor="manage-vendor-neighborhood" className="text-sm font-medium text-foreground">Hay / Douar</label>
+                    <select
+                      id="manage-vendor-neighborhood"
+                      value={manageVendorForm.neighborhoodId}
+                      onChange={(event) =>
+                        setManageVendorForm((current) => ({
+                          ...current,
+                          neighborhoodId: event.target.value,
+                        }))
+                      }
+                      disabled={!manageVendorForm.communeId}
+                      className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition disabled:cursor-not-allowed disabled:opacity-60 focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+                    >
+                      <option value="">Select neighborhood</option>
+                      {manageNeighborhoodOptions.map((neighborhood) => (
+                        <option key={neighborhood.id} value={neighborhood.id}>
+                          {neighborhood.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <Button
+                  variant="hero"
+                  className="w-full rounded-lg"
+                  disabled={isUpdatingVendorDetails}
+                  onClick={handleUpdateVendorDetails}
+                >
+                  {isUpdatingVendorDetails ? "Updating..." : "Update Vendor Details"}
+                </Button>
+              </TabsContent>
+
+              <TabsContent value="sales-analytics" className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <article className="rounded-xl border border-border bg-card p-4 shadow-sm transition hover:shadow-md">
+                    <p className="text-xs text-muted-foreground">Today's Revenue (MAD)</p>
+                    <p className="mt-2 text-xl font-semibold text-foreground">
+                      {Math.round((analyticsQuery.data ?? emptyVendorAnalytics).todaysRevenueMad)}
+                    </p>
+                  </article>
+                  <article className="rounded-xl border border-border bg-card p-4 shadow-sm transition hover:shadow-md">
+                    <p className="text-xs text-muted-foreground">Total All-Time Sales (MAD)</p>
+                    <p className="mt-2 text-xl font-semibold text-foreground">
+                      {Math.round((analyticsQuery.data ?? emptyVendorAnalytics).totalAllTimeSalesMad)}
+                    </p>
+                  </article>
+                  <article className="rounded-xl border border-border bg-card p-4 shadow-sm transition hover:shadow-md">
+                    <p className="text-xs text-muted-foreground">Total Completed Orders</p>
+                    <p className="mt-2 text-xl font-semibold text-foreground">
+                      {(analyticsQuery.data ?? emptyVendorAnalytics).totalCompletedOrders}
+                    </p>
+                  </article>
+                </div>
+
+                <div className="overflow-hidden rounded-xl border border-border">
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
+                      <tr>
+                        <th className="px-3 py-2">Order ID</th>
+                        <th className="px-3 py-2">Status</th>
+                        <th className="px-3 py-2">Total</th>
+                        <th className="px-3 py-2">Date</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {analyticsQuery.isLoading ? (
+                        <tr>
+                          <td colSpan={4} className="px-3 py-8 text-center text-sm text-muted-foreground">
+                            Loading analytics...
+                          </td>
+                        </tr>
+                      ) : (analyticsQuery.data ?? emptyVendorAnalytics).lastFiveOrders.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="px-3 py-8 text-center text-sm text-muted-foreground">
+                            No recent orders for this vendor.
+                          </td>
+                        </tr>
+                      ) : (
+                        (analyticsQuery.data ?? emptyVendorAnalytics).lastFiveOrders.map((order) => (
+                          <tr key={order.id} className="border-t border-border bg-card">
+                            <td className="px-3 py-2 font-medium text-foreground">#{order.id.slice(0, 8)}</td>
+                            <td className="px-3 py-2 text-muted-foreground">{order.status}</td>
+                            <td className="px-3 py-2 text-muted-foreground">{Math.round(order.totalMad)} MAD</td>
+                            <td className="px-3 py-2 text-muted-foreground">
+                              {new Date(order.createdAt).toLocaleDateString()}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </TabsContent>
+            </Tabs>
+          </div>
         </SheetContent>
       </Sheet>
 
@@ -637,10 +970,12 @@ function VendorsSection({
   vendors,
   isLoading,
   onAddVendor,
+  onManageVendor,
 }: {
-  vendors: VendorEntity[];
+  vendors: AdminVendorRecord[];
   isLoading: boolean;
   onAddVendor: () => void;
+  onManageVendor: (vendor: AdminVendorRecord) => void;
 }) {
   return (
     <section className="rounded-lg border border-border bg-card p-4 shadow-sm md:p-5">
@@ -708,7 +1043,7 @@ function VendorsSection({
                 </td>
                 <td className="px-4 py-3">
                   <div className="space-y-2">
-                    <Button variant="soft" size="sm" className="rounded-md">
+                    <Button variant="soft" size="sm" className="rounded-md" onClick={() => onManageVendor(vendor)}>
                       Manage
                     </Button>
                     <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
