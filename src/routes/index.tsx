@@ -319,11 +319,7 @@ function Index() {
 
       {isCartOpen ? (
         <div className="fixed inset-0 z-50">
-          <button
-            aria-label="Close cart"
-            onClick={() => setIsCartOpen(false)}
-            className="absolute inset-0 bg-black/40"
-          />
+          <div className="absolute inset-0 bg-black/40" />
           <aside className="absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-background shadow-2xl animate-in slide-in-from-right duration-300">
             <div className="flex items-start justify-between border-b border-border p-5">
               <div>
