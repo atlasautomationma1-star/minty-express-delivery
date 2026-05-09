@@ -18,6 +18,16 @@ export interface AdminVendorRecord {
   createdAt?: string;
 }
 
+interface VendorRow {
+  id: string;
+  store_name: string;
+  owner_name: string;
+  phone_number: string;
+  assigned_zone: string;
+  is_active: boolean;
+  created_at: string | null;
+}
+
 const createVendorInputSchema = z.object({
   storeName: z.string().trim().min(1).max(120),
   ownerName: z.string().trim().min(1).max(120),
@@ -27,7 +37,7 @@ const createVendorInputSchema = z.object({
 });
 
 export const listVendors = createServerFn({ method: "GET" }).handler(async () => {
-  const { data, error } = await supabaseAdmin
+  const { data, error } = await (supabaseAdmin as any)
     .from("vendors")
     .select("id, store_name, owner_name, phone_number, assigned_zone, is_active, created_at")
     .order("created_at", { ascending: false });
@@ -36,7 +46,7 @@ export const listVendors = createServerFn({ method: "GET" }).handler(async () =>
     throw new Error(`Failed to fetch vendors: ${error.message}`);
   }
 
-  return data.map((vendor): AdminVendorRecord => ({
+  return ((data ?? []) as VendorRow[]).map((vendor): AdminVendorRecord => ({
     id: vendor.id,
     storeName: vendor.store_name,
     ownerName: vendor.owner_name,
@@ -60,6 +70,7 @@ export const createVendor = createServerFn({ method: "POST" })
       const payloadPhoneNumber = formatMoroccoPhoneForPayload(normalizedPhone);
 
       const { data: inserted, error } = await supabaseAdmin
+      const { data: inserted, error } = await (supabaseAdmin as any)
         .from("vendors")
         .insert({
           store_name: data.storeName,
@@ -75,14 +86,16 @@ export const createVendor = createServerFn({ method: "POST" })
         throw new Error(error.message);
       }
 
+      const row = inserted as VendorRow;
+
       return {
-        id: inserted.id,
-        storeName: inserted.store_name,
-        ownerName: inserted.owner_name,
-        phoneNumber: inserted.phone_number,
-        zone: inserted.assigned_zone,
-        status: inserted.is_active ? "Active" : "Offline",
-        createdAt: inserted.created_at ?? undefined,
+        id: row.id,
+        storeName: row.store_name,
+        ownerName: row.owner_name,
+        phoneNumber: row.phone_number,
+        zone: row.assigned_zone,
+        status: row.is_active ? "Active" : "Offline",
+        createdAt: row.created_at ?? undefined,
       } satisfies AdminVendorRecord;
     } catch (error) {
       console.error("createVendor failed:", error);
