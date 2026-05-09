@@ -137,6 +137,12 @@ function VendorDashboardPage() {
     setOrders((current) => [order, ...current]);
   };
 
+  const handleTabChange = (value: string) => {
+    if (value === "new" || value === "preparing" || value === "ready") {
+      setActiveTab(value);
+    }
+  };
+
   return (
     <main className="min-h-screen bg-muted/30 p-3 sm:p-4 md:p-5">
       <section className="mx-auto w-full max-w-5xl space-y-4">
