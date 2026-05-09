@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { BadgeCheck, Clock3, LogOut, Package, ShoppingBag, Store, Truck } from "lucide-react";
@@ -17,9 +17,10 @@ import {
 } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { getVendorInventoryData, upsertVendorInventoryItem } from "@/lib/catalog.functions";
 import { getVendorDashboardData, updateVendorOrderStatus } from "@/lib/orders.functions";
 
-type VendorQueueTab = "new" | "preparing" | "ready";
+type VendorQueueTab = "new" | "preparing" | "ready" | "inventory";
 
 type DashboardOrder = {
   id: string;
@@ -31,6 +32,14 @@ type DashboardOrder = {
   itemCount: number;
   items: Array<{ name: string; quantity: number; unitPriceMad: number }>;
   createdAt: string;
+};
+
+type InventoryItem = {
+  id: string;
+  name: string;
+  measurementUnit: "Kg" | "Liter" | "Piece" | "Pack";
+  vendorPrice: number;
+  isAvailable: boolean;
 };
 
 export const Route = createFileRoute("/vendor/dashboard")({
@@ -52,16 +61,25 @@ function VendorDashboardPage() {
   const [activeTab, setActiveTab] = useState<VendorQueueTab>("new");
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [isUpdating, setIsUpdating] = useState<string | null>(null);
+  const [inventoryDraft, setInventoryDraft] = useState<Record<string, { vendorPrice: string; isAvailable: boolean }>>({});
+  const [isSavingInventoryFor, setIsSavingInventoryFor] = useState<string | null>(null);
 
   const fetchDashboardData = useServerFn(getVendorDashboardData);
+  const fetchInventoryData = useServerFn(getVendorInventoryData);
+  const saveInventoryItem = useServerFn(upsertVendorInventoryItem);
   const updateStatus = useServerFn(updateVendorOrderStatus);
 
   const dashboardQuery = useQuery({
     queryKey: ["vendor", "dashboard"],
     queryFn: () => fetchDashboardData(),
   });
+  const inventoryQuery = useQuery({
+    queryKey: ["vendor", "inventory"],
+    queryFn: () => fetchInventoryData(),
+  });
 
-  const vendorStoreName = dashboardQuery.data?.vendor?.storeName ?? "Vendor Store";
+  const vendorStoreName =
+    dashboardQuery.data?.vendor?.storeName ?? inventoryQuery.data?.vendor?.store_name ?? "Vendor Store";
 
   const orders = useMemo<DashboardOrder[]>(() => {
     const rows = dashboardQuery.data?.orders ?? [];
@@ -91,6 +109,25 @@ function VendorDashboardPage() {
     }),
     [orders],
   );
+
+  const inventoryItems = useMemo<InventoryItem[]>(() => inventoryQuery.data?.products ?? [], [inventoryQuery.data]);
+
+  useEffect(() => {
+    if (inventoryItems.length === 0) {
+      return;
+    }
+
+    setInventoryDraft((current) => {
+      const next = { ...current };
+      for (const item of inventoryItems) {
+        next[item.id] = {
+          vendorPrice: current[item.id]?.vendorPrice ?? (item.vendorPrice > 0 ? String(item.vendorPrice) : ""),
+          isAvailable: current[item.id]?.isAvailable ?? item.isAvailable,
+        };
+      }
+      return next;
+    });
+  }, [inventoryItems]);
 
   const handleAcceptOrder = async (orderId: string) => {
     try {
@@ -126,8 +163,39 @@ function VendorDashboardPage() {
   };
 
   const handleTabChange = (value: string) => {
-    if (value === "new" || value === "preparing" || value === "ready") {
+    if (value === "new" || value === "preparing" || value === "ready" || value === "inventory") {
       setActiveTab(value);
+    }
+  };
+
+  const handleSaveInventoryItem = async (item: InventoryItem) => {
+    const draft = inventoryDraft[item.id] ?? {
+      vendorPrice: item.vendorPrice > 0 ? String(item.vendorPrice) : "",
+      isAvailable: item.isAvailable,
+    };
+
+    const numericPrice = Number(draft.vendorPrice);
+    if (Number.isNaN(numericPrice) || numericPrice < 0) {
+      toast.error("Please enter a valid price.");
+      return;
+    }
+
+    try {
+      setIsSavingInventoryFor(item.id);
+      await saveInventoryItem({
+        data: {
+          masterProductId: item.id,
+          vendorPrice: numericPrice,
+          isAvailable: draft.isAvailable,
+        },
+      });
+      await inventoryQuery.refetch();
+      toast.success("Inventory item saved.");
+    } catch (error) {
+      console.error("Failed to save inventory item:", error);
+      toast.error("Failed to save inventory item.");
+    } finally {
+      setIsSavingInventoryFor(null);
     }
   };
 
@@ -175,6 +243,9 @@ function VendorDashboardPage() {
               </TabsTrigger>
               <TabsTrigger value="ready" className="rounded-md">
                 Ready / Delivering ({queue.ready.length})
+              </TabsTrigger>
+              <TabsTrigger value="inventory" className="rounded-md">
+                My Inventory ({inventoryItems.length})
               </TabsTrigger>
             </TabsList>
 
@@ -225,6 +296,84 @@ function VendorDashboardPage() {
                     onOpenDetails={() => setSelectedOrderId(order.id)}
                   />
                 ))
+              )}
+            </TabsContent>
+
+            <TabsContent value="inventory" className="space-y-3">
+              {inventoryQuery.isLoading ? (
+                <EmptyQueueState label="Loading inventory..." />
+              ) : inventoryItems.length === 0 ? (
+                <EmptyQueueState label="No master products available yet." />
+              ) : (
+                inventoryItems.map((item) => {
+                  const draft = inventoryDraft[item.id] ?? {
+                    vendorPrice: item.vendorPrice > 0 ? String(item.vendorPrice) : "",
+                    isAvailable: item.isAvailable,
+                  };
+
+                  return (
+                    <article key={item.id} className="rounded-lg border border-border bg-background p-3 shadow-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <p className="text-sm font-semibold text-foreground">{item.name}</p>
+                          <p className="text-xs text-muted-foreground">Unit: {item.measurementUnit}</p>
+                        </div>
+                        <div className="flex items-center gap-2 rounded-md border border-border px-2 py-1.5">
+                          <span className="text-xs text-muted-foreground">Active</span>
+                          <Switch
+                            checked={draft.isAvailable}
+                            onCheckedChange={(checked) =>
+                              setInventoryDraft((current) => ({
+                                ...current,
+                                [item.id]: {
+                                  ...(current[item.id] ?? {
+                                    vendorPrice: item.vendorPrice > 0 ? String(item.vendorPrice) : "",
+                                    isAvailable: item.isAvailable,
+                                  }),
+                                  isAvailable: checked,
+                                },
+                              }))
+                            }
+                          />
+                        </div>
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap items-end gap-3">
+                        <div className="min-w-[220px] flex-1 space-y-1">
+                          <label className="text-xs text-muted-foreground">Your Price (MAD)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={draft.vendorPrice}
+                            onChange={(event) =>
+                              setInventoryDraft((current) => ({
+                                ...current,
+                                [item.id]: {
+                                  ...(current[item.id] ?? {
+                                    vendorPrice: item.vendorPrice > 0 ? String(item.vendorPrice) : "",
+                                    isAvailable: item.isAvailable,
+                                  }),
+                                  vendorPrice: event.target.value,
+                                },
+                              }))
+                            }
+                            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+                          />
+                        </div>
+
+                        <Button
+                          variant="hero"
+                          className="rounded-md"
+                          onClick={() => handleSaveInventoryItem(item)}
+                          disabled={isSavingInventoryFor === item.id}
+                        >
+                          {isSavingInventoryFor === item.id ? "Saving..." : "Save"}
+                        </Button>
+                      </div>
+                    </article>
+                  );
+                })
               )}
             </TabsContent>
           </Tabs>

@@ -4,13 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Bike,
-  Sandwich,
-  Leaf,
-  Milk,
   Search,
   ShoppingCart,
   UserCircle2,
-  Carrot,
   Plus,
   Minus,
   Trash2,
@@ -30,13 +26,10 @@ import {
   isValidMoroccoPhone,
   normalizeMoroccoPhoneInput,
 } from "@/lib/morocco-phone";
+import { getCustomerCatalogByNeighborhood } from "@/lib/catalog.functions";
 import { listServiceZones } from "@/lib/locations.functions";
 import { createCustomerOrder } from "@/lib/orders.functions";
 import heroImage from "@/assets/morocco-cyclist-hero.jpg";
-import khobzImage from "@/assets/product-khobz.jpg";
-import mintTeaImage from "@/assets/product-mint-tea.jpg";
-import vegetablesImage from "@/assets/product-vegetables.jpg";
-import dairyImage from "@/assets/product-dairy.jpg";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -64,45 +57,14 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-const categories = [
-  { name: "Bakery & Bread", icon: Sandwich },
-  { name: "Dairy", icon: Milk },
-  { name: "Fresh Mint & Tea", icon: Leaf },
-  { name: "Vegetables", icon: Carrot },
-];
-
-const products = [
-  {
-    id: "khobz",
-    name: "Khobz Artisan Bread",
-    price: 8,
-    image: khobzImage,
-    alt: "Fresh Moroccan khobz bread",
-  },
-  {
-    id: "mint-tea",
-    name: "Fresh Mint & Tea Pack",
-    price: 19,
-    image: mintTeaImage,
-    alt: "Fresh mint leaves with Moroccan tea",
-  },
-  {
-    id: "vegetables",
-    name: "Seasonal Vegetable Mix",
-    price: 24,
-    image: vegetablesImage,
-    alt: "Colorful selection of fresh vegetables",
-  },
-  {
-    id: "dairy",
-    name: "Daily Dairy Bundle",
-    price: 28,
-    image: dairyImage,
-    alt: "Milk and yogurt dairy essentials",
-  },
-];
-
-type Product = (typeof products)[number];
+type Product = {
+  id: string;
+  name: string;
+  price: number;
+  measurementUnit: "Kg" | "Liter" | "Piece" | "Pack";
+  image: string;
+  alt: string;
+};
 
 type CartItem = Product & {
   quantity: number;
@@ -125,9 +87,15 @@ function Index() {
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(true);
   const submitOrder = useServerFn(createCustomerOrder);
   const fetchServiceZones = useServerFn(listServiceZones);
+  const fetchCatalogByNeighborhood = useServerFn(getCustomerCatalogByNeighborhood);
   const serviceZonesQuery = useQuery({
     queryKey: ["customer", "service-zones"],
     queryFn: () => fetchServiceZones(),
+  });
+  const catalogQuery = useQuery({
+    queryKey: ["customer", "catalog", selectedNeighborhoodId],
+    queryFn: () => fetchCatalogByNeighborhood({ data: { neighborhoodId: selectedNeighborhoodId } }),
+    enabled: !!selectedNeighborhoodId,
   });
 
   const serviceZones = serviceZonesQuery.data ?? [];
@@ -148,6 +116,23 @@ function Index() {
 
     return `${commune.name} / ${neighborhood.name}`;
   }, [selectedCommuneId, selectedNeighborhoodId, serviceZones]);
+
+  const categories = useMemo(() => {
+    const units = Array.from(new Set((catalogQuery.data?.items ?? []).map((item) => item.measurementUnit)));
+    return units;
+  }, [catalogQuery.data]);
+
+  const products = useMemo<Product[]>(() => {
+    const rows = catalogQuery.data?.items ?? [];
+    return rows.map((item) => ({
+      id: item.id,
+      name: item.name,
+      price: item.vendorPrice,
+      measurementUnit: item.measurementUnit,
+      image: heroImage,
+      alt: `${item.name} product image`,
+    }));
+  }, [catalogQuery.data]);
 
   useEffect(() => {
     if (serviceZones.length === 0) {
@@ -428,20 +413,18 @@ function Index() {
             <span className="text-xs font-medium text-muted-foreground">Essentials first</span>
           </div>
           <div className="category-scroll flex gap-3 overflow-x-auto pb-1">
-            {categories.map((category) => {
-              const Icon = category.icon;
-              return (
-                <button
-                  key={category.name}
-                  className="surface-panel inline-flex min-w-max items-center gap-2 rounded-xl border border-border px-4 py-3 text-sm font-medium text-surface-foreground transition hover:-translate-y-0.5 hover:border-primary/30 hover:text-foreground"
+            {categories.length === 0 ? (
+              <span className="text-sm text-muted-foreground">No categories available in your area yet.</span>
+            ) : (
+              categories.map((category) => (
+                <span
+                  key={category}
+                  className="surface-panel inline-flex min-w-max items-center gap-2 rounded-xl border border-border px-4 py-3 text-sm font-medium text-surface-foreground"
                 >
-                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-primary/12 text-primary">
-                    <Icon className="size-4" />
-                  </span>
-                  {category.name}
-                </button>
-              );
-            })}
+                  {category}
+                </span>
+              ))
+            )}
           </div>
         </section>
 
@@ -472,7 +455,9 @@ function Index() {
                     <h3 className="line-clamp-2 text-sm font-semibold tracking-tight sm:text-base">
                       {product.name}
                     </h3>
-                    <p className="mt-1 text-sm font-semibold text-primary">{product.price} MAD</p>
+                    <p className="mt-1 text-sm font-semibold text-primary">
+                      {product.price} MAD / {product.measurementUnit}
+                    </p>
                   </div>
                   <Button
                     variant="soft"

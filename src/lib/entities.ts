@@ -15,7 +15,7 @@ export interface VendorEntity extends EntityBase {
 export interface MasterProductEntity extends EntityBase {
   name: string;
   category: string;
-  price: number;
+  measurementUnit: "Kg" | "Liter" | "Piece" | "Pack";
 }
 
 export interface OrderEntity extends EntityBase {

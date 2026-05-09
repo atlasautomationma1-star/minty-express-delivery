@@ -36,19 +36,19 @@ export type Database = {
         Row: {
           created_at: string
           id: string
-          price_mad: number
+          measurement_unit: string
           product_name: string
         }
         Insert: {
           created_at?: string
           id?: string
-          price_mad: number
+          measurement_unit: string
           product_name: string
         }
         Update: {
           created_at?: string
           id?: string
-          price_mad?: number
+          measurement_unit?: string
           product_name?: string
         }
         Relationships: []
@@ -132,6 +132,48 @@ export type Database = {
           },
           {
             foreignKeyName: "orders_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vendor_products: {
+        Row: {
+          created_at: string
+          id: string
+          is_available: boolean
+          master_product_id: string
+          vendor_id: string
+          vendor_price: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_available?: boolean
+          master_product_id: string
+          vendor_id: string
+          vendor_price: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_available?: boolean
+          master_product_id?: string
+          vendor_id?: string
+          vendor_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_products_master_product_id_fkey"
+            columns: ["master_product_id"]
+            isOneToOne: false
+            referencedRelation: "master_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_products_vendor_id_fkey"
             columns: ["vendor_id"]
             isOneToOne: false
             referencedRelation: "vendors"
