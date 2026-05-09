@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import {
   Bike,
   Sandwich,
@@ -23,12 +24,12 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { createEntityId, type OrderEntity, type UserEntity } from "@/lib/entities";
 import {
   formatMoroccoPhoneForPayload,
   isValidMoroccoPhone,
   normalizeMoroccoPhoneInput,
 } from "@/lib/morocco-phone";
+import { createCustomerOrder } from "@/lib/orders.functions";
 import heroImage from "@/assets/morocco-cyclist-hero.jpg";
 import khobzImage from "@/assets/product-khobz.jpg";
 import mintTeaImage from "@/assets/product-mint-tea.jpg";
@@ -109,13 +110,14 @@ type CheckoutStep = "details" | "success";
 
 function Index() {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
-  const [orders, setOrders] = useState<OrderEntity[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [checkoutStep, setCheckoutStep] = useState<CheckoutStep>("details");
+  const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
   const [fullName, setFullName] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [deliveryNotes, setDeliveryNotes] = useState("");
+  const submitOrder = useServerFn(createCustomerOrder);
 
   const addToCart = (product: Product) => {
     setCartItems((currentItems) => {
@@ -162,7 +164,7 @@ function Index() {
     setIsCheckoutOpen(true);
   };
 
-  const confirmOrder = () => {
+  const confirmOrder = async () => {
     const normalizedPhone = normalizeMoroccoPhoneInput(phoneNumber);
 
     if (!fullName.trim()) {
@@ -175,32 +177,36 @@ function Index() {
       return;
     }
 
-    const nextUser: UserEntity = {
-      id: createEntityId(),
-      fullName: fullName.trim(),
-      phoneNumber: formatMoroccoPhoneForPayload(normalizedPhone),
-      role: "customer",
-      createdAt: new Date().toISOString(),
-    };
+    try {
+      setIsSubmittingOrder(true);
 
-    const nextOrder: OrderEntity = {
-      id: createEntityId(),
-      customerName: fullName.trim(),
-      customerPhone: formatMoroccoPhoneForPayload(normalizedPhone),
-      deliveryNotes: deliveryNotes.trim(),
-      status: "confirmed",
-      totalMad: cartTotal,
-      itemCount: cartCount,
-      userId: nextUser.id,
-      createdAt: new Date().toISOString(),
-    };
+      await submitOrder({
+        data: {
+          customerName: fullName.trim(),
+          customerPhone: formatMoroccoPhoneForPayload(normalizedPhone),
+          deliveryNotes: deliveryNotes.trim(),
+          totalPrice: cartTotal,
+          itemCount: cartCount,
+          items: cartItems.map((item) => ({
+            name: item.name,
+            quantity: item.quantity,
+            unitPriceMad: item.price,
+          })),
+        },
+      });
 
-    setOrders((current) => [nextOrder, ...current]);
-    setCheckoutStep("success");
-    setCartItems([]);
-    setPhoneNumber("");
-    setFullName("");
-    setDeliveryNotes("");
+      setCheckoutStep("success");
+      setCartItems([]);
+      setPhoneNumber("");
+      setFullName("");
+      setDeliveryNotes("");
+      toast.success("Order confirmed successfully.");
+    } catch (error) {
+      console.error("Failed to confirm order:", error);
+      toast.error("Failed to confirm order. Please try again.");
+    } finally {
+      setIsSubmittingOrder(false);
+    }
   };
 
   const returnToHome = () => {
@@ -220,7 +226,11 @@ function Index() {
 
   const cartLabel = useMemo(() => `${cartCount} item${cartCount === 1 ? "" : "s"}`, [cartCount]);
 
-  const canConfirmOrder = cartItems.length > 0 && fullName.trim().length > 0 && isValidMoroccoPhone(phoneNumber);
+  const canConfirmOrder =
+    !isSubmittingOrder &&
+    cartItems.length > 0 &&
+    fullName.trim().length > 0 &&
+    isValidMoroccoPhone(phoneNumber);
 
   return (
     <>
@@ -643,7 +653,7 @@ function Index() {
                     onClick={confirmOrder}
                     disabled={!canConfirmOrder}
                   >
-                    Confirm Order
+                    {isSubmittingOrder ? "Confirming..." : "Confirm Order"}
                   </Button>
                 </div>
               </>

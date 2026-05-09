@@ -38,21 +38,36 @@ export type Database = {
       orders: {
         Row: {
           created_at: string
+          customer_name: string
+          customer_phone: string
+          delivery_notes: string
           id: string
+          item_count: number
+          order_items: Json
           status: string
           total_price: number
           vendor_id: string
         }
         Insert: {
           created_at?: string
+          customer_name: string
+          customer_phone: string
+          delivery_notes: string
           id?: string
+          item_count?: number
+          order_items?: Json
           status: string
           total_price: number
           vendor_id: string
         }
         Update: {
           created_at?: string
+          customer_name?: string
+          customer_phone?: string
+          delivery_notes?: string
           id?: string
+          item_count?: number
+          order_items?: Json
           status?: string
           total_price?: number
           vendor_id?: string
