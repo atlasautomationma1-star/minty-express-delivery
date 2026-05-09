@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { MessageCircle, ShieldCheck, Store } from "lucide-react";
 import { toast } from "sonner";
@@ -39,6 +39,7 @@ export const Route = createFileRoute("/vendor/login")({
 });
 
 function VendorLoginPage() {
+  const navigate = useNavigate({ from: "/vendor/login" });
   const [step, setStep] = useState<VendorLoginStep>("phone");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [otpCode, setOtpCode] = useState("");
@@ -91,6 +92,7 @@ function VendorLoginPage() {
     try {
       await new Promise((resolve) => setTimeout(resolve, 500));
       toast.success("Verified successfully. Welcome back!");
+      await navigate({ to: "/vendor/dashboard" });
     } finally {
       setIsVerifying(false);
     }
