@@ -160,8 +160,8 @@ function AdminPage() {
       setIsVendorPanelOpen(false);
       toast.success("Vendor saved successfully.");
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Unable to save vendor right now.";
-      toast.error(message);
+      console.error("Failed to save vendor:", error);
+      toast.error("Failed to save vendor. Check console for details.");
     }
   };
 
