@@ -99,8 +99,9 @@ export const Route = createFileRoute("/admin")({
 
 function AdminPage() {
   const { tab } = Route.useSearch();
-  const [vendors, setVendors] = useState<Vendor[]>(initialVendors);
-  const [masterProducts, setMasterProducts] = useState<MasterProduct[]>(initialMasterProducts);
+  const [vendors, setVendors] = useState<VendorEntity[]>(initialVendors);
+  const [masterProducts, setMasterProducts] = useState<MasterProductEntity[]>(initialMasterProducts);
+  const [orders] = useState<OrderEntity[]>(initialOrders);
   const [isVendorPanelOpen, setIsVendorPanelOpen] = useState(false);
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
 
@@ -123,19 +124,27 @@ function AdminPage() {
     [vendors],
   );
 
+  const totalRevenueMad = useMemo(
+    () => orders.reduce((sum, order) => sum + order.totalMad, 0),
+    [orders],
+  );
+
   const saveVendor = () => {
-    if (!vendorForm.storeName || !vendorForm.ownerName || !vendorForm.phoneNumber || !vendorForm.zone) {
+    const normalizedPhone = normalizeMoroccoPhoneInput(vendorForm.phoneNumber);
+
+    if (!vendorForm.storeName || !vendorForm.ownerName || !vendorForm.zone || !isValidMoroccoPhone(normalizedPhone)) {
       toast.error("Please complete all vendor fields.");
       return;
     }
 
-    const nextVendor: Vendor = {
-      id: crypto.randomUUID(),
+    const nextVendor: VendorEntity = {
+      id: createEntityId(),
       storeName: vendorForm.storeName,
       ownerName: vendorForm.ownerName,
-      phoneNumber: vendorForm.phoneNumber,
+      phoneNumber: formatMoroccoPhoneForPayload(normalizedPhone),
       zone: vendorForm.zone,
       status: vendorForm.isActive ? "Active" : "Offline",
+      createdAt: new Date().toISOString(),
     };
 
     setVendors((current) => [nextVendor, ...current]);
@@ -152,11 +161,12 @@ function AdminPage() {
       return;
     }
 
-    const nextProduct: MasterProduct = {
-      id: crypto.randomUUID(),
+    const nextProduct: MasterProductEntity = {
+      id: createEntityId(),
       name: productForm.name,
       category: productForm.category,
       price: normalizedPrice,
+      createdAt: new Date().toISOString(),
     };
 
     setMasterProducts((current) => [nextProduct, ...current]);
@@ -180,7 +190,13 @@ function AdminPage() {
 
           <main className="space-y-5 p-4 md:p-6">
             <div key={tab} className="animate-in fade-in duration-200">
-              {tab === "overview" ? <OverviewSection activeVendorCount={activeVendorCount} /> : null}
+              {tab === "overview" ? (
+                <OverviewSection
+                  activeVendorCount={activeVendorCount}
+                  totalOrdersToday={orders.length}
+                  totalRevenueMad={totalRevenueMad}
+                />
+              ) : null}
               {tab === "vendors" ? <VendorsSection vendors={vendors} onAddVendor={() => setIsVendorPanelOpen(true)} /> : null}
               {tab === "catalog" ? <CatalogSection products={masterProducts} onAddProduct={() => setIsProductModalOpen(true)} /> : null}
               {tab === "orders" ? <OrdersPlaceholder /> : null}
