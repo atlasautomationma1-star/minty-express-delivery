@@ -13,6 +13,11 @@ import {
   Minus,
   Trash2,
   X,
+  MapPin,
+  HandCoins,
+  CreditCard,
+  CheckCircle2,
+  House,
   Sparkles,
   ShieldCheck,
 } from "lucide-react";
@@ -94,9 +99,16 @@ type CartItem = Product & {
   quantity: number;
 };
 
+type CheckoutStep = "details" | "success";
+
 function Index() {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const [checkoutStep, setCheckoutStep] = useState<CheckoutStep>("details");
+  const [fullName, setFullName] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [deliveryNotes, setDeliveryNotes] = useState("");
 
   const addToCart = (product: Product) => {
     setCartItems((currentItems) => {
@@ -135,6 +147,22 @@ function Index() {
 
   const removeItem = (productId: string) => {
     setCartItems((currentItems) => currentItems.filter((item) => item.id !== productId));
+  };
+
+  const openCheckout = () => {
+    setIsCartOpen(false);
+    setCheckoutStep("details");
+    setIsCheckoutOpen(true);
+  };
+
+  const confirmOrder = () => {
+    setCheckoutStep("success");
+    setCartItems([]);
+  };
+
+  const returnToHome = () => {
+    setIsCheckoutOpen(false);
+    setCheckoutStep("details");
   };
 
   const cartCount = useMemo(
@@ -407,12 +435,170 @@ function Index() {
                     <p className="text-xl font-semibold text-foreground">{cartTotal} MAD</p>
                   </div>
                   <Button variant="hero" size="lg" className="w-full rounded-xl">
-                    Proceed to Checkout
+                    <span onClick={openCheckout}>Proceed to Checkout</span>
                   </Button>
                 </div>
               </>
             )}
           </aside>
+        </div>
+      ) : null}
+
+      {isCheckoutOpen ? (
+        <div className="fixed inset-0 z-[60]">
+          <div className="absolute inset-0 bg-black/40" />
+          <section className="absolute inset-0 flex flex-col bg-background animate-in fade-in duration-300">
+            <header className="flex items-start justify-between border-b border-border px-4 py-4">
+              <div>
+                <h2 className="text-lg font-semibold text-foreground">Checkout</h2>
+                <p className="text-sm text-muted-foreground">Review and confirm your delivery</p>
+              </div>
+              <button
+                aria-label="Close checkout"
+                onClick={() => setIsCheckoutOpen(false)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted"
+              >
+                <X className="size-4" />
+              </button>
+            </header>
+
+            {checkoutStep === "success" ? (
+              <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
+                <span className="inline-flex h-20 w-20 items-center justify-center rounded-full bg-success/15 text-success">
+                  <CheckCircle2 className="size-10" />
+                </span>
+                <h3 className="mt-6 text-2xl font-semibold text-foreground">Order Placed Successfully!</h3>
+                <p className="mt-2 max-w-xs text-sm text-muted-foreground">
+                  Your cyclist is on the way.
+                </p>
+                <Button variant="hero" className="mt-8 rounded-xl" onClick={returnToHome}>
+                  <House className="size-4" />
+                  Return to Home
+                </Button>
+              </div>
+            ) : (
+              <>
+                <div className="flex-1 space-y-5 overflow-y-auto px-4 pb-28 pt-4">
+                  <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
+                    <h3 className="text-sm font-semibold text-foreground">Delivery Details</h3>
+                    <div className="space-y-2">
+                      <label className="text-xs font-medium text-muted-foreground" htmlFor="fullName">
+                        Full Name
+                      </label>
+                      <input
+                        id="fullName"
+                        value={fullName}
+                        onChange={(event) => setFullName(event.target.value)}
+                        placeholder="Enter your full name"
+                        className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs font-medium text-muted-foreground" htmlFor="phoneNumber">
+                        Phone Number
+                      </label>
+                      <input
+                        id="phoneNumber"
+                        value={phoneNumber}
+                        onChange={(event) => setPhoneNumber(event.target.value)}
+                        placeholder="06 XX XX XX XX"
+                        className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs font-medium text-muted-foreground" htmlFor="deliveryNotes">
+                        Detailed Delivery Address or Instructions
+                      </label>
+                      <textarea
+                        id="deliveryNotes"
+                        value={deliveryNotes}
+                        onChange={(event) => setDeliveryNotes(event.target.value)}
+                        placeholder="Building, floor, landmark, and any instructions for the cyclist"
+                        className="min-h-24 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+                      />
+                    </div>
+                  </section>
+
+                  <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
+                    <h3 className="text-sm font-semibold text-foreground">Location Pin</h3>
+                    <div className="flex items-center justify-center rounded-xl border border-dashed border-border bg-muted/40 p-6 text-center">
+                      <div className="space-y-2">
+                        <span className="mx-auto inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary/15 text-primary">
+                          <MapPin className="size-5" />
+                        </span>
+                        <p className="text-sm text-muted-foreground">Map preview placeholder</p>
+                      </div>
+                    </div>
+                    <Button variant="soft" className="w-full rounded-xl">
+                      <MapPin className="size-4" />
+                      Pin your exact location on Map
+                    </Button>
+                  </section>
+
+                  <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
+                    <h3 className="text-sm font-semibold text-foreground">Payment Method</h3>
+                    <button className="flex w-full items-center justify-between rounded-xl border border-primary/30 bg-primary/10 p-3 text-left">
+                      <span className="inline-flex items-center gap-2 text-sm font-medium text-foreground">
+                        <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15 text-primary">
+                          <HandCoins className="size-4" />
+                        </span>
+                        Cash on Delivery (COD)
+                      </span>
+                      <span className="rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground">
+                        Default
+                      </span>
+                    </button>
+                    <button
+                      disabled
+                      className="flex w-full items-center justify-between rounded-xl border border-border bg-muted/50 p-3 text-left opacity-75"
+                    >
+                      <span className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                        <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                          <CreditCard className="size-4" />
+                        </span>
+                        Credit Card
+                      </span>
+                      <span className="rounded-full border border-border px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
+                        Coming Soon
+                      </span>
+                    </button>
+                  </section>
+
+                  <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
+                    <h3 className="text-sm font-semibold text-foreground">Order Summary</h3>
+                    <div className="space-y-2">
+                      {cartItems.map((item) => (
+                        <div key={item.id} className="flex items-center justify-between text-sm">
+                          <p className="text-foreground">
+                            {item.name} <span className="text-muted-foreground">x{item.quantity}</span>
+                          </p>
+                          <p className="font-medium text-foreground">{item.price * item.quantity} MAD</p>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="border-t border-border pt-3">
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm text-muted-foreground">Final Total</p>
+                        <p className="text-lg font-semibold text-foreground">{cartTotal} MAD</p>
+                      </div>
+                    </div>
+                  </section>
+                </div>
+
+                <div className="absolute bottom-0 left-0 right-0 border-t border-border bg-background/95 p-4 backdrop-blur">
+                  <Button
+                    variant="hero"
+                    size="lg"
+                    className="w-full rounded-xl"
+                    onClick={confirmOrder}
+                    disabled={cartItems.length === 0}
+                  >
+                    Confirm Order
+                  </Button>
+                </div>
+              </>
+            )}
+          </section>
         </div>
       ) : null}
     </>
