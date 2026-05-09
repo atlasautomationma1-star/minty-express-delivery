@@ -13,6 +13,7 @@ export interface AdminVendorRecord {
   storeName: string;
   ownerName: string;
   phoneNumber: string;
+  neighborhoodId: string | null;
   zone: string;
   status: "Active" | "Offline";
   createdAt?: string;
@@ -24,22 +25,32 @@ interface VendorRow {
   owner_name: string;
   phone_number: string;
   assigned_zone: string;
+  neighborhood_id: string | null;
   is_active: boolean;
   created_at: string | null;
+  neighborhoods?: {
+    id: string;
+    name: string;
+    commune?: {
+      name: string;
+    };
+  } | null;
 }
 
 const createVendorInputSchema = z.object({
   storeName: z.string().trim().min(1).max(120),
   ownerName: z.string().trim().min(1).max(120),
   phoneNumber: z.string().trim().min(1).max(20),
-  zone: z.string().trim().min(1).max(120),
+  neighborhoodId: z.string().uuid(),
   isActive: z.boolean(),
 });
 
 export const listVendors = createServerFn({ method: "GET" }).handler(async () => {
   const { data, error } = await (supabaseAdmin as any)
     .from("vendors")
-    .select("id, store_name, owner_name, phone_number, assigned_zone, is_active, created_at")
+    .select(
+      "id, store_name, owner_name, phone_number, assigned_zone, neighborhood_id, is_active, created_at, neighborhoods:neighborhood_id(id, name, commune:commune_id(name))",
+    )
     .order("created_at", { ascending: false });
 
   if (error) {
@@ -51,7 +62,11 @@ export const listVendors = createServerFn({ method: "GET" }).handler(async () =>
     storeName: vendor.store_name,
     ownerName: vendor.owner_name,
     phoneNumber: vendor.phone_number,
-    zone: vendor.assigned_zone,
+    neighborhoodId: vendor.neighborhood_id,
+    zone:
+      vendor.neighborhoods?.commune?.name && vendor.neighborhoods?.name
+        ? `${vendor.neighborhoods.commune.name} / ${vendor.neighborhoods.name}`
+        : vendor.assigned_zone || "Unassigned",
     status: vendor.is_active ? "Active" : "Offline",
     createdAt: vendor.created_at ?? undefined,
   }));
@@ -75,10 +90,13 @@ export const createVendor = createServerFn({ method: "POST" })
           store_name: data.storeName,
           owner_name: data.ownerName,
           phone_number: payloadPhoneNumber,
-          assigned_zone: data.zone,
+          assigned_zone: "Managed by service zones",
+          neighborhood_id: data.neighborhoodId,
           is_active: data.isActive,
         })
-        .select("id, store_name, owner_name, phone_number, assigned_zone, is_active, created_at")
+        .select(
+          "id, store_name, owner_name, phone_number, assigned_zone, neighborhood_id, is_active, created_at, neighborhoods:neighborhood_id(id, name, commune:commune_id(name))",
+        )
         .single();
 
       if (error) {
@@ -92,7 +110,11 @@ export const createVendor = createServerFn({ method: "POST" })
         storeName: row.store_name,
         ownerName: row.owner_name,
         phoneNumber: row.phone_number,
-        zone: row.assigned_zone,
+        neighborhoodId: row.neighborhood_id,
+        zone:
+          row.neighborhoods?.commune?.name && row.neighborhoods?.name
+            ? `${row.neighborhoods.commune.name} / ${row.neighborhoods.name}`
+            : row.assigned_zone || "Unassigned",
         status: row.is_active ? "Active" : "Offline",
         createdAt: row.created_at ?? undefined,
       } satisfies AdminVendorRecord;
