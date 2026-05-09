@@ -219,7 +219,7 @@ function AdminPage() {
   const manageNeighborhoodOptions =
     communeOptions.find((commune) => commune.id === manageVendorForm.communeId)?.neighborhoods ?? [];
 
-  const openManageVendorPanel = async (vendor: AdminVendorRecord) => {
+  const openManageVendorPanel = (vendor: AdminVendorRecord) => {
     const matchingCommune = serviceZones.find((commune) =>
       commune.neighborhoods.some((neighborhood) => neighborhood.id === vendor.neighborhoodId),
     );
@@ -756,10 +756,12 @@ function VendorsSection({
   vendors,
   isLoading,
   onAddVendor,
+  onManageVendor,
 }: {
-  vendors: VendorEntity[];
+  vendors: AdminVendorRecord[];
   isLoading: boolean;
   onAddVendor: () => void;
+  onManageVendor: (vendor: AdminVendorRecord) => void;
 }) {
   return (
     <section className="rounded-lg border border-border bg-card p-4 shadow-sm md:p-5">
@@ -827,7 +829,7 @@ function VendorsSection({
                 </td>
                 <td className="px-4 py-3">
                   <div className="space-y-2">
-                    <Button variant="soft" size="sm" className="rounded-md">
+                    <Button variant="soft" size="sm" className="rounded-md" onClick={() => onManageVendor(vendor)}>
                       Manage
                     </Button>
                     <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
