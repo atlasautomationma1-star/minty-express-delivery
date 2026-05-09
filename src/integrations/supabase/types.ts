@@ -32,6 +32,41 @@ export type Database = {
         }
         Relationships: []
       }
+      customers: {
+        Row: {
+          created_at: string
+          full_name: string | null
+          id: string
+          neighborhood_id: string
+          phone_number: string
+          saved_instructions: string | null
+        }
+        Insert: {
+          created_at?: string
+          full_name?: string | null
+          id?: string
+          neighborhood_id: string
+          phone_number: string
+          saved_instructions?: string | null
+        }
+        Update: {
+          created_at?: string
+          full_name?: string | null
+          id?: string
+          neighborhood_id?: string
+          phone_number?: string
+          saved_instructions?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customers_neighborhood_id_fkey"
+            columns: ["neighborhood_id"]
+            isOneToOne: false
+            referencedRelation: "neighborhoods"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       master_products: {
         Row: {
           category: string
