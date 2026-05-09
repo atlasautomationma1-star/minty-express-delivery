@@ -14,7 +14,89 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      master_products: {
+        Row: {
+          created_at: string
+          id: string
+          price_mad: number
+          product_name: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          price_mad: number
+          product_name: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          price_mad?: number
+          product_name?: string
+        }
+        Relationships: []
+      }
+      orders: {
+        Row: {
+          created_at: string
+          id: string
+          status: string
+          total_price: number
+          vendor_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          status: string
+          total_price: number
+          vendor_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          status?: string
+          total_price?: number
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "orders_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vendors: {
+        Row: {
+          assigned_zone: string
+          created_at: string
+          id: string
+          is_active: boolean
+          owner_name: string
+          phone_number: string
+          store_name: string
+        }
+        Insert: {
+          assigned_zone: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          owner_name: string
+          phone_number: string
+          store_name: string
+        }
+        Update: {
+          assigned_zone?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          owner_name?: string
+          phone_number?: string
+          store_name?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
