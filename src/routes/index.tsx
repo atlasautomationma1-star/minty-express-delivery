@@ -672,13 +672,13 @@ function Index() {
                     </div>
                     <div className="space-y-2">
                       <label className="text-xs font-medium text-muted-foreground" htmlFor="deliveryNotes">
-                        Detailed Delivery Address or Instructions
+                        Delivery Instructions (Optional)
                       </label>
                       <textarea
                         id="deliveryNotes"
                         value={deliveryNotes}
                         onChange={(event) => setDeliveryNotes(event.target.value)}
-                        placeholder="Building, floor, landmark, and any instructions for the cyclist"
+                        placeholder="Example: call before arrival, leave at door, or gate code"
                         className="min-h-24 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
                       />
                     </div>
