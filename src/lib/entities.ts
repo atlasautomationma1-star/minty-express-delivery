@@ -2,7 +2,6 @@ export interface EntityBase {
   id: string;
   createdAt?: string;
   updatedAt?: string;
-  [key: string]: unknown;
 }
 
 export interface VendorEntity extends EntityBase {
