@@ -508,19 +508,26 @@ function AdminPage() {
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="price" className="text-sm font-medium text-foreground">
-                Standard Price (MAD)
+              <label htmlFor="measurement-unit" className="text-sm font-medium text-foreground">
+                Measurement Unit
               </label>
-              <input
-                id="price"
-                type="number"
-                min="0"
-                step="0.01"
-                value={productForm.price}
-                onChange={(event) => setProductForm((current) => ({ ...current, price: event.target.value }))}
-                placeholder="e.g. 24"
+              <select
+                id="measurement-unit"
+                value={productForm.measurementUnit}
+                onChange={(event) =>
+                  setProductForm((current) => ({
+                    ...current,
+                    measurementUnit: event.target.value as MeasurementUnit,
+                  }))
+                }
                 className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
-              />
+              >
+                {measurementUnits.map((unit) => (
+                  <option key={unit} value={unit}>
+                    {unit}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
@@ -868,7 +875,7 @@ function CatalogSection({ products, onAddProduct }: { products: MasterProductEnt
             </div>
             <p className="font-medium text-foreground">{product.name}</p>
             <p className="mt-1 text-sm text-muted-foreground">{product.category}</p>
-            <p className="mt-2 text-sm font-semibold text-primary">{product.price} MAD</p>
+            <p className="mt-2 text-sm font-semibold text-primary">Unit: {product.measurementUnit}</p>
           </article>
           ))
         )}
