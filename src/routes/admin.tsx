@@ -244,13 +244,23 @@ function AdminPage() {
               <label htmlFor="phone-number" className="text-sm font-medium text-foreground">
                 Phone Number
               </label>
-              <input
-                id="phone-number"
-                value={vendorForm.phoneNumber}
-                onChange={(event) => setVendorForm((current) => ({ ...current, phoneNumber: event.target.value }))}
-                placeholder="06 XX XX XX XX"
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
-              />
+              <div className="flex h-10 items-center overflow-hidden rounded-md border border-input bg-background focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-ring/30">
+                <span className="px-3 text-sm font-medium text-muted-foreground">+212</span>
+                <input
+                  id="phone-number"
+                  value={vendorForm.phoneNumber}
+                  onChange={(event) =>
+                    setVendorForm((current) => ({
+                      ...current,
+                      phoneNumber: normalizeMoroccoPhoneInput(event.target.value),
+                    }))
+                  }
+                  placeholder="6XXXXXXXX"
+                  inputMode="numeric"
+                  autoComplete="tel"
+                  className="h-full w-full border-0 bg-transparent px-1.5 pr-3 text-sm outline-none"
+                />
+              </div>
             </div>
 
             <div className="space-y-2">
