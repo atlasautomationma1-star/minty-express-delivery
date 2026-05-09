@@ -177,6 +177,27 @@ export type Database = {
           },
         ]
       }
+      otp_requests: {
+        Row: {
+          created_at: string
+          id: string
+          otp_code: string
+          phone_number: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          otp_code: string
+          phone_number: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          otp_code?: string
+          phone_number?: string
+        }
+        Relationships: []
+      }
       vendor_products: {
         Row: {
           created_at: string
