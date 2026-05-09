@@ -60,14 +60,21 @@ import {
   isValidMoroccoPhone,
   normalizeMoroccoPhoneInput,
 } from "@/lib/morocco-phone";
+import {
+  createCommune,
+  createNeighborhood,
+  listServiceZones,
+  type ServiceZoneTree,
+} from "@/lib/locations.functions";
 import { createVendor, listVendors } from "@/lib/vendors.functions";
 
-type AdminTab = "overview" | "orders" | "vendors" | "catalog" | "settings";
+type AdminTab = "overview" | "orders" | "vendors" | "service-zones" | "catalog" | "settings";
 
 const navItems: Array<{ label: string; tab: AdminTab; icon: ComponentType<{ className?: string }> }> = [
   { label: "Overview", tab: "overview", icon: LayoutDashboard },
   { label: "Orders", tab: "orders", icon: PackageCheck },
   { label: "Vendors", tab: "vendors", icon: Store },
+  { label: "Service Zones", tab: "service-zones", icon: MapPin },
   { label: "Global Catalog", tab: "catalog", icon: Boxes },
   { label: "Settings", tab: "settings", icon: Settings },
 ];
@@ -79,7 +86,7 @@ const initialMasterProducts: MasterProductEntity[] = [];
 export const Route = createFileRoute("/admin")({
   validateSearch: (search: Record<string, unknown>) => {
     const tab = typeof search.tab === "string" ? search.tab : "overview";
-    if (["overview", "orders", "vendors", "catalog", "settings"].includes(tab)) {
+    if (["overview", "orders", "vendors", "service-zones", "catalog", "settings"].includes(tab)) {
       return { tab: tab as AdminTab };
     }
     return { tab: "overview" as AdminTab };
@@ -101,12 +108,20 @@ function AdminPage() {
   const { tab } = Route.useSearch();
   const fetchVendors = useServerFn(listVendors);
   const saveVendorToDatabase = useServerFn(createVendor);
+  const fetchServiceZones = useServerFn(listServiceZones);
+  const saveCommune = useServerFn(createCommune);
+  const saveNeighborhood = useServerFn(createNeighborhood);
   const vendorsQuery = useQuery({
     queryKey: ["admin", "vendors"],
     queryFn: () => fetchVendors(),
   });
+  const serviceZonesQuery = useQuery({
+    queryKey: ["admin", "service-zones"],
+    queryFn: () => fetchServiceZones(),
+  });
 
   const vendors = vendorsQuery.data ?? initialVendors;
+  const serviceZones = serviceZonesQuery.data ?? [];
 
   const [masterProducts, setMasterProducts] = useState<MasterProductEntity[]>(initialMasterProducts);
   const [isVendorPanelOpen, setIsVendorPanelOpen] = useState(false);
@@ -116,8 +131,14 @@ function AdminPage() {
     storeName: "",
     ownerName: "",
     phoneNumber: "",
-    zone: "",
+    communeId: "",
+    neighborhoodId: "",
     isActive: true,
+  });
+  const [serviceZoneForm, setServiceZoneForm] = useState({
+    communeName: "",
+    neighborhoodCommuneId: "",
+    neighborhoodName: "",
   });
 
   const [productForm, setProductForm] = useState({
