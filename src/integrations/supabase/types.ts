@@ -141,7 +141,6 @@ export type Database = {
       }
       vendors: {
         Row: {
-          assigned_zone: string
           created_at: string
           id: string
           is_active: boolean
@@ -151,7 +150,6 @@ export type Database = {
           store_name: string
         }
         Insert: {
-          assigned_zone: string
           created_at?: string
           id?: string
           is_active?: boolean
@@ -161,7 +159,6 @@ export type Database = {
           store_name: string
         }
         Update: {
-          assigned_zone?: string
           created_at?: string
           id?: string
           is_active?: boolean
