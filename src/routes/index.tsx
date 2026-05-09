@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Bike,
@@ -29,6 +30,7 @@ import {
   isValidMoroccoPhone,
   normalizeMoroccoPhoneInput,
 } from "@/lib/morocco-phone";
+import { listServiceZones } from "@/lib/locations.functions";
 import { createCustomerOrder } from "@/lib/orders.functions";
 import heroImage from "@/assets/morocco-cyclist-hero.jpg";
 import khobzImage from "@/assets/product-khobz.jpg";
@@ -107,6 +109,7 @@ type CartItem = Product & {
 };
 
 type CheckoutStep = "details" | "success";
+const LOCATION_STORAGE_KEY = "bzaf.selectedNeighborhood";
 
 function Index() {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
@@ -117,9 +120,71 @@ function Index() {
   const [fullName, setFullName] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [deliveryNotes, setDeliveryNotes] = useState("");
+  const [selectedCommuneId, setSelectedCommuneId] = useState("");
+  const [selectedNeighborhoodId, setSelectedNeighborhoodId] = useState("");
+  const [isLocationModalOpen, setIsLocationModalOpen] = useState(true);
   const submitOrder = useServerFn(createCustomerOrder);
+  const fetchServiceZones = useServerFn(listServiceZones);
+  const serviceZonesQuery = useQuery({
+    queryKey: ["customer", "service-zones"],
+    queryFn: () => fetchServiceZones(),
+  });
+
+  const serviceZones = serviceZonesQuery.data ?? [];
+  const neighborhoodOptions =
+    serviceZones.find((zone) => zone.id === selectedCommuneId)?.neighborhoods ?? [];
+
+  const selectedLocationLabel = useMemo(() => {
+    if (!selectedCommuneId || !selectedNeighborhoodId) {
+      return "Select delivery location";
+    }
+
+    const commune = serviceZones.find((zone) => zone.id === selectedCommuneId);
+    const neighborhood = commune?.neighborhoods.find((zone) => zone.id === selectedNeighborhoodId);
+
+    if (!commune || !neighborhood) {
+      return "Select delivery location";
+    }
+
+    return `${commune.name} / ${neighborhood.name}`;
+  }, [selectedCommuneId, selectedNeighborhoodId, serviceZones]);
+
+  useEffect(() => {
+    if (serviceZones.length === 0) {
+      return;
+    }
+
+    const persisted = localStorage.getItem(LOCATION_STORAGE_KEY);
+    if (!persisted) {
+      setIsLocationModalOpen(true);
+      return;
+    }
+
+    try {
+      const parsed = JSON.parse(persisted) as { communeId?: string; neighborhoodId?: string };
+      const commune = serviceZones.find((zone) => zone.id === parsed.communeId);
+      const neighborhood = commune?.neighborhoods.find((zone) => zone.id === parsed.neighborhoodId);
+
+      if (commune && neighborhood) {
+        setSelectedCommuneId(commune.id);
+        setSelectedNeighborhoodId(neighborhood.id);
+        setIsLocationModalOpen(false);
+        return;
+      }
+    } catch {
+      // no-op; invalid persisted payload will be replaced by fresh selection
+    }
+
+    setIsLocationModalOpen(true);
+  }, [serviceZones]);
 
   const addToCart = (product: Product) => {
+    if (!selectedNeighborhoodId) {
+      setIsLocationModalOpen(true);
+      toast.error("Select your delivery location first.");
+      return;
+    }
+
     setCartItems((currentItems) => {
       const existingItem = currentItems.find((item) => item.id === product.id);
 
@@ -177,6 +242,12 @@ function Index() {
       return;
     }
 
+    if (!selectedNeighborhoodId) {
+      setIsLocationModalOpen(true);
+      toast.error("Select your delivery location first.");
+      return;
+    }
+
     try {
       setIsSubmittingOrder(true);
 
@@ -184,6 +255,7 @@ function Index() {
         data: {
           customerName: fullName.trim(),
           customerPhone: formatMoroccoPhoneForPayload(normalizedPhone),
+          neighborhoodId: selectedNeighborhoodId,
           deliveryNotes: deliveryNotes.trim(),
           totalPrice: cartTotal,
           itemCount: cartCount,
@@ -230,7 +302,25 @@ function Index() {
     !isSubmittingOrder &&
     cartItems.length > 0 &&
     fullName.trim().length > 0 &&
-    isValidMoroccoPhone(phoneNumber);
+    isValidMoroccoPhone(phoneNumber) &&
+    !!selectedNeighborhoodId;
+
+  const saveLocationSelection = () => {
+    if (!selectedCommuneId || !selectedNeighborhoodId) {
+      toast.error("Please select both commune and neighborhood.");
+      return;
+    }
+
+    localStorage.setItem(
+      LOCATION_STORAGE_KEY,
+      JSON.stringify({
+        communeId: selectedCommuneId,
+        neighborhoodId: selectedNeighborhoodId,
+      }),
+    );
+    setIsLocationModalOpen(false);
+    toast.success("Delivery location saved.");
+  };
 
   return (
     <>
