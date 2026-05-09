@@ -394,11 +394,19 @@ function AdminSidebar({ activeTab }: { activeTab: AdminTab }) {
   );
 }
 
-function OverviewSection({ activeVendorCount }: { activeVendorCount: number }) {
+function OverviewSection({
+  activeVendorCount,
+  totalOrdersToday,
+  totalRevenueMad,
+}: {
+  activeVendorCount: number;
+  totalOrdersToday: number;
+  totalRevenueMad: number;
+}) {
   const metrics = [
-    { label: "Total Orders Today", value: "1,248", icon: PackageCheck },
+    { label: "Total Orders Today", value: String(totalOrdersToday), icon: PackageCheck },
     { label: "Active Vendors", value: String(activeVendorCount), icon: Store },
-    { label: "Total Revenue", value: "194,320 MAD", icon: CircleDollarSign },
+    { label: "Total Revenue", value: `${totalRevenueMad} MAD`, icon: CircleDollarSign },
   ];
 
   return (
@@ -444,7 +452,7 @@ function OverviewSection({ activeVendorCount }: { activeVendorCount: number }) {
   );
 }
 
-function VendorsSection({ vendors, onAddVendor }: { vendors: Vendor[]; onAddVendor: () => void }) {
+function VendorsSection({ vendors, onAddVendor }: { vendors: VendorEntity[]; onAddVendor: () => void }) {
   return (
     <section className="rounded-lg border border-border bg-card p-4 shadow-sm md:p-5">
       <div className="mb-4 flex items-center justify-between gap-3">
@@ -468,7 +476,14 @@ function VendorsSection({ vendors, onAddVendor }: { vendors: Vendor[]; onAddVend
             </tr>
           </thead>
           <tbody>
-            {vendors.map((vendor) => (
+            {vendors.length === 0 ? (
+              <tr>
+                <td colSpan={4} className="px-4 py-10 text-center text-sm text-muted-foreground">
+                  No vendors yet. Add your first vendor to begin onboarding.
+                </td>
+              </tr>
+            ) : (
+              vendors.map((vendor) => (
               <tr key={vendor.id} className="border-t border-border bg-card">
                 <td className="px-4 py-3 font-medium text-foreground">
                   <div className="space-y-0.5">
@@ -508,7 +523,8 @@ function VendorsSection({ vendors, onAddVendor }: { vendors: Vendor[]; onAddVend
                   </div>
                 </td>
               </tr>
-            ))}
+              ))
+            )}
           </tbody>
         </table>
       </div>
@@ -516,7 +532,7 @@ function VendorsSection({ vendors, onAddVendor }: { vendors: Vendor[]; onAddVend
   );
 }
 
-function CatalogSection({ products, onAddProduct }: { products: MasterProduct[]; onAddProduct: () => void }) {
+function CatalogSection({ products, onAddProduct }: { products: MasterProductEntity[]; onAddProduct: () => void }) {
   return (
     <section className="space-y-4 rounded-lg border border-border bg-card p-4 shadow-sm md:p-5">
       <div className="flex items-center justify-between gap-3">
@@ -532,7 +548,12 @@ function CatalogSection({ products, onAddProduct }: { products: MasterProduct[];
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {products.map((product) => (
+        {products.length === 0 ? (
+          <article className="col-span-full rounded-md border border-dashed border-border bg-muted/30 p-8 text-center text-sm text-muted-foreground">
+            No master products yet. Add your first shared product.
+          </article>
+        ) : (
+          products.map((product) => (
           <article key={product.id} className="rounded-md border border-border bg-background p-3 transition hover:-translate-y-0.5 hover:shadow-sm">
             <div className="mb-3 flex h-24 items-center justify-center rounded-md border border-dashed border-border bg-muted/40">
               <Warehouse className="size-5 text-muted-foreground" />
@@ -541,7 +562,8 @@ function CatalogSection({ products, onAddProduct }: { products: MasterProduct[];
             <p className="mt-1 text-sm text-muted-foreground">{product.category}</p>
             <p className="mt-2 text-sm font-semibold text-primary">{product.price} MAD</p>
           </article>
-        ))}
+          ))
+        )}
       </div>
     </section>
   );
