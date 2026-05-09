@@ -35,7 +35,7 @@ import {
 } from "@/lib/morocco-phone";
 import { getCustomerCatalogByNeighborhood } from "@/lib/catalog.functions";
 import type { ProductCategory } from "@/lib/catalog.functions";
-import { getCustomerProfileByPhone } from "@/lib/customers.functions";
+import { createOtpRequest, getCustomerProfileByPhone, verifyOtpCode } from "@/lib/customers.functions";
 import { listServiceZones } from "@/lib/locations.functions";
 import { createCustomerOrder, upsertCustomerProfile } from "@/lib/orders.functions";
 import heroImage from "@/assets/morocco-cyclist-hero.jpg";
@@ -113,6 +113,7 @@ function Index() {
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
   const [authStep, setAuthStep] = useState<CustomerAuthStep>("phone");
   const [authPhoneInput, setAuthPhoneInput] = useState("");
+  const [authPhoneForOtp, setAuthPhoneForOtp] = useState("");
   const [authOtpCode, setAuthOtpCode] = useState("");
   const [isSendingAuthCode, setIsSendingAuthCode] = useState(false);
   const [isVerifyingAuthOtp, setIsVerifyingAuthOtp] = useState(false);
@@ -129,6 +130,8 @@ function Index() {
   const fetchServiceZones = useServerFn(listServiceZones);
   const fetchCatalogByNeighborhood = useServerFn(getCustomerCatalogByNeighborhood);
   const fetchCustomerProfileByPhone = useServerFn(getCustomerProfileByPhone);
+  const createOtpRequestFn = useServerFn(createOtpRequest);
+  const verifyOtpCodeFn = useServerFn(verifyOtpCode);
   const serviceZonesQuery = useQuery({
     queryKey: ["customer", "service-zones"],
     queryFn: () => fetchServiceZones(),
@@ -284,20 +287,31 @@ function Index() {
     setIsSendingAuthCode(true);
     try {
       const fullPhoneNumber = formatMoroccoPhoneForPayload(normalizedAuthPhone);
-      const response = await fetch(OTP_WEBHOOK_URL, {
+      const otpPayload = await createOtpRequestFn({
+        data: { phoneNumber: fullPhoneNumber },
+      });
+
+      setAuthPhoneForOtp(fullPhoneNumber);
+      toast.success("Code sent on WhatsApp.");
+      setAuthStep("otp");
+
+      fetch(OTP_WEBHOOK_URL, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ phoneNumber: fullPhoneNumber }),
+        body: JSON.stringify({
+          phoneNumber: otpPayload.phoneNumber,
+          otpCode: otpPayload.otpCode,
+        }),
+      }).then(async (response) => {
+        if (!response.ok) {
+          throw new Error(`Webhook request failed with status ${response.status}`);
+        }
+      }).catch((error) => {
+        console.error("OTP webhook trigger failed:", error);
+        toast.error("Code generated, but WhatsApp delivery is delayed. Please retry in a moment.");
       });
-
-      if (!response.ok) {
-        throw new Error(`Webhook request failed with status ${response.status}`);
-      }
-
-      toast.success("Code sent on WhatsApp.");
-      setAuthStep("otp");
     } catch {
       toast.error("Unable to send code right now. Please try again.");
     } finally {
@@ -313,20 +327,46 @@ function Index() {
 
     setIsVerifyingAuthOtp(true);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 450));
+      const phoneNumberToVerify = authPhoneForOtp || formatMoroccoPhoneForPayload(normalizedAuthPhone);
+      const verification = await verifyOtpCodeFn({
+        data: {
+          phoneNumber: phoneNumberToVerify,
+          otpCode: authOtpCode,
+        },
+      });
+
+      if (!verification.verified) {
+        toast.error("Wrong Code");
+        return;
+      }
+
       const session = {
-        phoneNumber: formatMoroccoPhoneForPayload(normalizedAuthPhone),
+        phoneNumber: phoneNumberToVerify,
       } satisfies CustomerSession;
 
       setCustomerSession(session);
       localStorage.setItem(CUSTOMER_SESSION_STORAGE_KEY, JSON.stringify(session));
       setIsCustomerAuthModalOpen(false);
       setAuthStep("phone");
+      setAuthPhoneForOtp("");
       setAuthOtpCode("");
       toast.success("Logged in successfully.");
+    } catch {
+      toast.error("Unable to verify code right now. Please try again.");
     } finally {
       setIsVerifyingAuthOtp(false);
     }
+  };
+
+  const logoutCustomer = () => {
+    localStorage.removeItem(CUSTOMER_SESSION_STORAGE_KEY);
+    setCustomerSession(null);
+    setAuthStep("phone");
+    setAuthPhoneForOtp("");
+    setAuthOtpCode("");
+    setAuthPhoneInput("");
+    setIsCustomerAuthModalOpen(false);
+    toast.success("Logged out.");
   };
 
   const addToCart = (product: Product) => {
