@@ -12,11 +12,11 @@ import {
   Plus,
   Minus,
   Trash2,
+  X,
   Sparkles,
   ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import heroImage from "@/assets/morocco-cyclist-hero.jpg";
 import khobzImage from "@/assets/product-khobz.jpg";
