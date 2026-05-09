@@ -12,6 +12,7 @@ const orderItemSchema = z.object({
 const createCustomerOrderInputSchema = z.object({
   customerName: z.string().trim().min(1).max(120),
   customerPhone: z.string().trim().regex(/^\+212[0-9]{9}$/),
+  neighborhoodId: z.string().uuid(),
   deliveryNotes: z.string().max(600),
   totalPrice: z.number().min(0),
   itemCount: z.number().int().min(1),
@@ -63,6 +64,7 @@ export const createCustomerOrder = createServerFn({ method: "POST" })
           vendor_id: vendor.id,
           customer_name: data.customerName,
           customer_phone: data.customerPhone,
+          neighborhood_id: data.neighborhoodId,
           delivery_notes: data.deliveryNotes,
           status: "new",
           total_price: data.totalPrice,
