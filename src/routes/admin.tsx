@@ -1,3 +1,4 @@
+import { useMemo, useState, type ComponentType } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   LayoutDashboard,
@@ -9,8 +10,30 @@ import {
   TrendingUp,
   MapPin,
   CircleDollarSign,
+  Phone,
+  User,
+  Warehouse,
+  ImagePlus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { toast } from "sonner";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   Sidebar,
   SidebarContent,
@@ -27,8 +50,25 @@ import {
 } from "@/components/ui/sidebar";
 
 type AdminTab = "overview" | "orders" | "vendors" | "catalog" | "settings";
+type VendorStatus = "Active" | "Offline";
 
-const navItems: Array<{ label: string; tab: AdminTab; icon: React.ComponentType<{ className?: string }> }> = [
+type Vendor = {
+  id: string;
+  storeName: string;
+  ownerName: string;
+  phoneNumber: string;
+  zone: string;
+  status: VendorStatus;
+};
+
+type MasterProduct = {
+  id: string;
+  name: string;
+  category: string;
+  price: number;
+};
+
+const navItems: Array<{ label: string; tab: AdminTab; icon: ComponentType<{ className?: string }> }> = [
   { label: "Overview", tab: "overview", icon: LayoutDashboard },
   { label: "Orders", tab: "orders", icon: PackageCheck },
   { label: "Vendors", tab: "vendors", icon: Store },
@@ -36,18 +76,46 @@ const navItems: Array<{ label: string; tab: AdminTab; icon: React.ComponentType<
   { label: "Settings", tab: "settings", icon: Settings },
 ];
 
-const vendorRows = [
-  { name: "Atlas Fresh", zone: "Casablanca - Maarif", status: "Active" },
-  { name: "Rabat Daily", zone: "Rabat - Agdal", status: "Offline" },
-  { name: "Marrakech Pantry", zone: "Marrakech - Gueliz", status: "Active" },
-  { name: "Tangier Essentials", zone: "Tangier - Malabata", status: "Active" },
+const initialVendors: Vendor[] = [
+  {
+    id: "v1",
+    storeName: "Atlas Fresh",
+    ownerName: "Youssef Benali",
+    phoneNumber: "06 44 12 88 90",
+    zone: "Casablanca - Maarif",
+    status: "Active",
+  },
+  {
+    id: "v2",
+    storeName: "Rabat Daily",
+    ownerName: "Salma Idrissi",
+    phoneNumber: "06 72 14 56 11",
+    zone: "Rabat - Agdal",
+    status: "Offline",
+  },
+  {
+    id: "v3",
+    storeName: "Marrakech Pantry",
+    ownerName: "Anass El Fassi",
+    phoneNumber: "07 02 37 51 24",
+    zone: "Marrakech - Gueliz",
+    status: "Active",
+  },
+  {
+    id: "v4",
+    storeName: "Tangier Essentials",
+    ownerName: "Imane Chraibi",
+    phoneNumber: "06 39 75 66 48",
+    zone: "Tangier - Malabata",
+    status: "Active",
+  },
 ];
 
-const catalogRows = [
-  { item: "Organic Tomatoes", category: "Vegetables", unit: "kg" },
-  { item: "Moroccan Mint", category: "Herbs", unit: "bundle" },
-  { item: "Full Cream Milk", category: "Dairy", unit: "liter" },
-  { item: "Khobz Standard", category: "Bakery", unit: "piece" },
+const initialMasterProducts: MasterProduct[] = [
+  { id: "p1", name: "Organic Tomatoes", category: "Vegetables", price: 14 },
+  { id: "p2", name: "Moroccan Mint", category: "Herbs", price: 6 },
+  { id: "p3", name: "Full Cream Milk", category: "Dairy", price: 12 },
+  { id: "p4", name: "Khobz Standard", category: "Bakery", price: 2 },
 ];
 
 export const Route = createFileRoute("/admin")({
@@ -73,6 +141,71 @@ export const Route = createFileRoute("/admin")({
 
 function AdminPage() {
   const { tab } = Route.useSearch();
+  const [vendors, setVendors] = useState<Vendor[]>(initialVendors);
+  const [masterProducts, setMasterProducts] = useState<MasterProduct[]>(initialMasterProducts);
+  const [isVendorPanelOpen, setIsVendorPanelOpen] = useState(false);
+  const [isProductModalOpen, setIsProductModalOpen] = useState(false);
+
+  const [vendorForm, setVendorForm] = useState({
+    storeName: "",
+    ownerName: "",
+    phoneNumber: "",
+    zone: "",
+    isActive: true,
+  });
+
+  const [productForm, setProductForm] = useState({
+    name: "",
+    category: "Vegetables",
+    price: "",
+  });
+
+  const activeVendorCount = useMemo(
+    () => vendors.filter((vendor) => vendor.status === "Active").length,
+    [vendors],
+  );
+
+  const saveVendor = () => {
+    if (!vendorForm.storeName || !vendorForm.ownerName || !vendorForm.phoneNumber || !vendorForm.zone) {
+      toast.error("Please complete all vendor fields.");
+      return;
+    }
+
+    const nextVendor: Vendor = {
+      id: crypto.randomUUID(),
+      storeName: vendorForm.storeName,
+      ownerName: vendorForm.ownerName,
+      phoneNumber: vendorForm.phoneNumber,
+      zone: vendorForm.zone,
+      status: vendorForm.isActive ? "Active" : "Offline",
+    };
+
+    setVendors((current) => [nextVendor, ...current]);
+    setVendorForm({ storeName: "", ownerName: "", phoneNumber: "", zone: "", isActive: true });
+    setIsVendorPanelOpen(false);
+    toast.success("Vendor saved successfully.");
+  };
+
+  const saveMasterProduct = () => {
+    const normalizedPrice = Number(productForm.price);
+
+    if (!productForm.name || !productForm.category || Number.isNaN(normalizedPrice) || normalizedPrice <= 0) {
+      toast.error("Please enter a valid product name, category, and price.");
+      return;
+    }
+
+    const nextProduct: MasterProduct = {
+      id: crypto.randomUUID(),
+      name: productForm.name,
+      category: productForm.category,
+      price: normalizedPrice,
+    };
+
+    setMasterProducts((current) => [nextProduct, ...current]);
+    setProductForm({ name: "", category: "Vegetables", price: "" });
+    setIsProductModalOpen(false);
+    toast.success("Master product saved successfully.");
+  };
 
   return (
     <SidebarProvider>
@@ -88,14 +221,168 @@ function AdminPage() {
           </header>
 
           <main className="space-y-5 p-4 md:p-6">
-            {tab === "overview" ? <OverviewSection /> : null}
-            {tab === "vendors" ? <VendorsSection /> : null}
-            {tab === "catalog" ? <CatalogSection /> : null}
-            {tab === "orders" ? <OrdersPlaceholder /> : null}
-            {tab === "settings" ? <SettingsPlaceholder /> : null}
+            <div key={tab} className="animate-in fade-in duration-200">
+              {tab === "overview" ? <OverviewSection activeVendorCount={activeVendorCount} /> : null}
+              {tab === "vendors" ? <VendorsSection vendors={vendors} onAddVendor={() => setIsVendorPanelOpen(true)} /> : null}
+              {tab === "catalog" ? <CatalogSection products={masterProducts} onAddProduct={() => setIsProductModalOpen(true)} /> : null}
+              {tab === "orders" ? <OrdersPlaceholder /> : null}
+              {tab === "settings" ? <SettingsPlaceholder /> : null}
+            </div>
           </main>
         </SidebarInset>
       </div>
+
+      <Sheet open={isVendorPanelOpen} onOpenChange={setIsVendorPanelOpen}>
+        <SheetContent side="right" className="w-full max-w-lg overflow-y-auto">
+          <SheetHeader>
+            <SheetTitle>Add New Vendor</SheetTitle>
+            <SheetDescription>Register a vendor for your marketplace network.</SheetDescription>
+          </SheetHeader>
+
+          <div className="mt-5 space-y-4">
+            <div className="space-y-2">
+              <label htmlFor="store-name" className="text-sm font-medium text-foreground">
+                Store Name
+              </label>
+              <input
+                id="store-name"
+                value={vendorForm.storeName}
+                onChange={(event) => setVendorForm((current) => ({ ...current, storeName: event.target.value }))}
+                placeholder="e.g. Casa Fresh Market"
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label htmlFor="owner-name" className="text-sm font-medium text-foreground">
+                Owner Name
+              </label>
+              <input
+                id="owner-name"
+                value={vendorForm.ownerName}
+                onChange={(event) => setVendorForm((current) => ({ ...current, ownerName: event.target.value }))}
+                placeholder="e.g. Amal Benkirane"
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label htmlFor="phone-number" className="text-sm font-medium text-foreground">
+                Phone Number
+              </label>
+              <input
+                id="phone-number"
+                value={vendorForm.phoneNumber}
+                onChange={(event) => setVendorForm((current) => ({ ...current, phoneNumber: event.target.value }))}
+                placeholder="06 XX XX XX XX"
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label htmlFor="zone" className="text-sm font-medium text-foreground">
+                Assigned Zone / Neighborhood
+              </label>
+              <input
+                id="zone"
+                value={vendorForm.zone}
+                onChange={(event) => setVendorForm((current) => ({ ...current, zone: event.target.value }))}
+                placeholder="e.g. Casablanca - Ain Diab"
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+              />
+            </div>
+
+            <div className="flex items-center justify-between rounded-md border border-border bg-muted/40 p-3">
+              <div>
+                <p className="text-sm font-medium text-foreground">Active Status</p>
+                <p className="text-xs text-muted-foreground">Enable if this vendor can receive orders now.</p>
+              </div>
+              <Switch
+                checked={vendorForm.isActive}
+                onCheckedChange={(checked) => setVendorForm((current) => ({ ...current, isActive: checked }))}
+              />
+            </div>
+          </div>
+
+          <SheetFooter className="mt-6">
+            <Button variant="hero" className="w-full rounded-md" onClick={saveVendor}>
+              Save Vendor
+            </Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
+
+      <Dialog open={isProductModalOpen} onOpenChange={setIsProductModalOpen}>
+        <DialogContent className="w-[95vw] max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add Master Product</DialogTitle>
+            <DialogDescription>Set the shared product reference for all vendors.</DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="rounded-md border border-dashed border-border bg-muted/40 p-4 text-center">
+              <span className="mx-auto inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <ImagePlus className="size-5" />
+              </span>
+              <p className="mt-2 text-sm font-medium text-foreground">Product Image Placeholder</p>
+              <p className="text-xs text-muted-foreground">Image upload integration can be connected later.</p>
+            </div>
+
+            <div className="space-y-2">
+              <label htmlFor="product-name" className="text-sm font-medium text-foreground">
+                Product Name
+              </label>
+              <input
+                id="product-name"
+                value={productForm.name}
+                onChange={(event) => setProductForm((current) => ({ ...current, name: event.target.value }))}
+                placeholder="e.g. Olive Oil 1L"
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label htmlFor="category" className="text-sm font-medium text-foreground">
+                Category
+              </label>
+              <select
+                id="category"
+                value={productForm.category}
+                onChange={(event) => setProductForm((current) => ({ ...current, category: event.target.value }))}
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+              >
+                <option value="Vegetables">Vegetables</option>
+                <option value="Fruits">Fruits</option>
+                <option value="Dairy">Dairy</option>
+                <option value="Bakery">Bakery</option>
+                <option value="Pantry">Pantry</option>
+              </select>
+            </div>
+
+            <div className="space-y-2">
+              <label htmlFor="price" className="text-sm font-medium text-foreground">
+                Standard Price (MAD)
+              </label>
+              <input
+                id="price"
+                type="number"
+                min="0"
+                step="0.01"
+                value={productForm.price}
+                onChange={(event) => setProductForm((current) => ({ ...current, price: event.target.value }))}
+                placeholder="e.g. 24"
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="hero" className="w-full rounded-md" onClick={saveMasterProduct}>
+              Save Product
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </SidebarProvider>
   );
 }
@@ -133,10 +420,10 @@ function AdminSidebar({ activeTab }: { activeTab: AdminTab }) {
   );
 }
 
-function OverviewSection() {
+function OverviewSection({ activeVendorCount }: { activeVendorCount: number }) {
   const metrics = [
     { label: "Total Orders Today", value: "1,248", icon: PackageCheck },
-    { label: "Active Vendors", value: "86", icon: Store },
+    { label: "Active Vendors", value: String(activeVendorCount), icon: Store },
     { label: "Total Revenue", value: "194,320 MAD", icon: CircleDollarSign },
   ];
 
@@ -183,7 +470,7 @@ function OverviewSection() {
   );
 }
 
-function VendorsSection() {
+function VendorsSection({ vendors, onAddVendor }: { vendors: Vendor[]; onAddVendor: () => void }) {
   return (
     <section className="rounded-lg border border-border bg-card p-4 shadow-sm md:p-5">
       <div className="mb-4 flex items-center justify-between gap-3">
@@ -191,7 +478,7 @@ function VendorsSection() {
           <h2 className="text-base font-semibold text-foreground">Vendors Management</h2>
           <p className="text-sm text-muted-foreground">Manage onboarding and zone availability</p>
         </div>
-        <Button variant="hero" className="rounded-md">
+        <Button variant="hero" className="rounded-md" onClick={onAddVendor}>
           + Add New Vendor
         </Button>
       </div>
@@ -207,9 +494,17 @@ function VendorsSection() {
             </tr>
           </thead>
           <tbody>
-            {vendorRows.map((vendor) => (
-              <tr key={vendor.name} className="border-t border-border bg-card">
-                <td className="px-4 py-3 font-medium text-foreground">{vendor.name}</td>
+            {vendors.map((vendor) => (
+              <tr key={vendor.id} className="border-t border-border bg-card">
+                <td className="px-4 py-3 font-medium text-foreground">
+                  <div className="space-y-0.5">
+                    <p>{vendor.storeName}</p>
+                    <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                      <User className="size-3" />
+                      {vendor.ownerName}
+                    </p>
+                  </div>
+                </td>
                 <td className="px-4 py-3 text-muted-foreground">
                   <span className="inline-flex items-center gap-1.5">
                     <MapPin className="size-3.5" />
@@ -228,9 +523,15 @@ function VendorsSection() {
                   </span>
                 </td>
                 <td className="px-4 py-3">
-                  <Button variant="soft" size="sm" className="rounded-md">
-                    Manage
-                  </Button>
+                  <div className="space-y-2">
+                    <Button variant="soft" size="sm" className="rounded-md">
+                      Manage
+                    </Button>
+                    <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                      <Phone className="size-3" />
+                      {vendor.phoneNumber}
+                    </p>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -241,7 +542,7 @@ function VendorsSection() {
   );
 }
 
-function CatalogSection() {
+function CatalogSection({ products, onAddProduct }: { products: MasterProduct[]; onAddProduct: () => void }) {
   return (
     <section className="space-y-4 rounded-lg border border-border bg-card p-4 shadow-sm md:p-5">
       <div className="flex items-center justify-between gap-3">
@@ -251,18 +552,20 @@ function CatalogSection() {
             Add standard grocery items once for shared vendor distribution.
           </p>
         </div>
-        <Button variant="hero" className="rounded-md">
-          + Add Master Item
+        <Button variant="hero" className="rounded-md" onClick={onAddProduct}>
+          + Add Master Product
         </Button>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-2">
-        {catalogRows.map((row) => (
-          <article key={row.item} className="rounded-md border border-border bg-background p-3">
-            <p className="font-medium text-foreground">{row.item}</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {row.category} · Unit: {row.unit}
-            </p>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {products.map((product) => (
+          <article key={product.id} className="rounded-md border border-border bg-background p-3 transition hover:-translate-y-0.5 hover:shadow-sm">
+            <div className="mb-3 flex h-24 items-center justify-center rounded-md border border-dashed border-border bg-muted/40">
+              <Warehouse className="size-5 text-muted-foreground" />
+            </div>
+            <p className="font-medium text-foreground">{product.name}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{product.category}</p>
+            <p className="mt-2 text-sm font-semibold text-primary">{product.price} MAD</p>
           </article>
         ))}
       </div>
@@ -288,7 +591,11 @@ function SettingsPlaceholder() {
       <p className="mt-2 text-sm text-muted-foreground">
         Configure global marketplace policies, payout windows, and operational preferences.
       </p>
-      <Link to="/admin" search={{ tab: "overview" }} className="mt-4 inline-flex items-center gap-1 text-sm text-primary">
+      <Link
+        to="/admin"
+        search={{ tab: "overview" }}
+        className="mt-4 inline-flex items-center gap-1 text-sm text-primary"
+      >
         Back to Overview <ChevronRight className="size-4" />
       </Link>
     </section>
