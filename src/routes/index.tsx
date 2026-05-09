@@ -16,7 +16,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import heroImage from "@/assets/morocco-cyclist-hero.jpg";
 import khobzImage from "@/assets/product-khobz.jpg";
@@ -179,17 +179,16 @@ function Index() {
               <UserCircle2 className="size-5" />
             </button>
 
-            <SheetTrigger asChild>
-              <button
-                aria-label={cartLabel}
-                className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-card text-foreground transition hover:bg-muted"
-              >
-                <ShoppingCart className="size-5" />
-                <span className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[11px] font-semibold text-destructive-foreground">
-                  {cartCount}
-                </span>
-              </button>
-            </SheetTrigger>
+            <button
+              aria-label={cartLabel}
+              onClick={() => setIsCartOpen(true)}
+              className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-card text-foreground transition hover:bg-muted"
+            >
+              <ShoppingCart className="size-5" />
+              <span className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[11px] font-semibold text-destructive-foreground">
+                {cartCount}
+              </span>
+            </button>
           </div>
           <div className="mx-auto w-full max-w-6xl px-4 pb-3 sm:hidden">
             <div className="relative">
