@@ -76,12 +76,11 @@ function VendorDashboardPage() {
           return order;
         }
 
-        const accepted = transitionVendorOrder(order, "vendor_accepted");
-        return transitionVendorOrder(accepted, "preparing");
+        return transitionVendorOrder(order, "vendor_accepted");
       }),
     );
 
-    toast.success("Order accepted and moved to preparing.");
+    toast.success("Order accepted.");
   };
 
   const handleRejectOrder = (orderId: string) => {
@@ -97,9 +96,14 @@ function VendorDashboardPage() {
 
   const handleMarkReady = (orderId: string) => {
     setOrders((current) =>
-      current.map((order) =>
-        order.id === orderId ? transitionVendorOrder(order, "ready_for_pickup") : order,
-      ),
+      current.map((order) => {
+        if (order.id !== orderId) {
+          return order;
+        }
+
+        const movedToPreparing = transitionVendorOrder(order, "preparing");
+        return transitionVendorOrder(movedToPreparing, "ready_for_pickup");
+      }),
     );
 
     toast.success("Order marked as ready for pickup.");
@@ -169,7 +173,7 @@ function VendorDashboardPage() {
             </Button>
           </div>
 
-          <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as VendorQueueTab)}>
+          <Tabs value={activeTab} onValueChange={handleTabChange}>
             <TabsList className="h-10 w-full justify-start gap-1 overflow-x-auto">
               <TabsTrigger value="new" className="rounded-md">
                 New Orders ({queue.new.length})
