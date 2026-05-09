@@ -51,6 +51,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import {
+  createEntityId,
   type MasterProductEntity,
   type VendorEntity,
 } from "@/lib/entities";
@@ -479,7 +480,15 @@ function OverviewSection({
   );
 }
 
-function VendorsSection({ vendors, onAddVendor }: { vendors: VendorEntity[]; onAddVendor: () => void }) {
+function VendorsSection({
+  vendors,
+  isLoading,
+  onAddVendor,
+}: {
+  vendors: VendorEntity[];
+  isLoading: boolean;
+  onAddVendor: () => void;
+}) {
   return (
     <section className="rounded-lg border border-border bg-card p-4 shadow-sm md:p-5">
       <div className="mb-4 flex items-center justify-between gap-3">
@@ -503,7 +512,13 @@ function VendorsSection({ vendors, onAddVendor }: { vendors: VendorEntity[]; onA
             </tr>
           </thead>
           <tbody>
-            {vendors.length === 0 ? (
+            {isLoading ? (
+              <tr>
+                <td colSpan={4} className="px-4 py-10 text-center text-sm text-muted-foreground">
+                  Loading vendors...
+                </td>
+              </tr>
+            ) : vendors.length === 0 ? (
               <tr>
                 <td colSpan={4} className="px-4 py-10 text-center text-sm text-muted-foreground">
                   No vendors yet. Add your first vendor to begin onboarding.
