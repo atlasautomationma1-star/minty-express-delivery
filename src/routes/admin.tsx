@@ -48,25 +48,19 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
+import {
+  createEntityId,
+  type MasterProductEntity,
+  type OrderEntity,
+  type VendorEntity,
+} from "@/lib/entities";
+import {
+  formatMoroccoPhoneForPayload,
+  isValidMoroccoPhone,
+  normalizeMoroccoPhoneInput,
+} from "@/lib/morocco-phone";
 
 type AdminTab = "overview" | "orders" | "vendors" | "catalog" | "settings";
-type VendorStatus = "Active" | "Offline";
-
-type Vendor = {
-  id: string;
-  storeName: string;
-  ownerName: string;
-  phoneNumber: string;
-  zone: string;
-  status: VendorStatus;
-};
-
-type MasterProduct = {
-  id: string;
-  name: string;
-  category: string;
-  price: number;
-};
 
 const navItems: Array<{ label: string; tab: AdminTab; icon: ComponentType<{ className?: string }> }> = [
   { label: "Overview", tab: "overview", icon: LayoutDashboard },
@@ -76,47 +70,11 @@ const navItems: Array<{ label: string; tab: AdminTab; icon: ComponentType<{ clas
   { label: "Settings", tab: "settings", icon: Settings },
 ];
 
-const initialVendors: Vendor[] = [
-  {
-    id: "v1",
-    storeName: "Atlas Fresh",
-    ownerName: "Youssef Benali",
-    phoneNumber: "06 44 12 88 90",
-    zone: "Casablanca - Maarif",
-    status: "Active",
-  },
-  {
-    id: "v2",
-    storeName: "Rabat Daily",
-    ownerName: "Salma Idrissi",
-    phoneNumber: "06 72 14 56 11",
-    zone: "Rabat - Agdal",
-    status: "Offline",
-  },
-  {
-    id: "v3",
-    storeName: "Marrakech Pantry",
-    ownerName: "Anass El Fassi",
-    phoneNumber: "07 02 37 51 24",
-    zone: "Marrakech - Gueliz",
-    status: "Active",
-  },
-  {
-    id: "v4",
-    storeName: "Tangier Essentials",
-    ownerName: "Imane Chraibi",
-    phoneNumber: "06 39 75 66 48",
-    zone: "Tangier - Malabata",
-    status: "Active",
-  },
-];
+const initialVendors: VendorEntity[] = [];
 
-const initialMasterProducts: MasterProduct[] = [
-  { id: "p1", name: "Organic Tomatoes", category: "Vegetables", price: 14 },
-  { id: "p2", name: "Moroccan Mint", category: "Herbs", price: 6 },
-  { id: "p3", name: "Full Cream Milk", category: "Dairy", price: 12 },
-  { id: "p4", name: "Khobz Standard", category: "Bakery", price: 2 },
-];
+const initialMasterProducts: MasterProductEntity[] = [];
+
+const initialOrders: OrderEntity[] = [];
 
 export const Route = createFileRoute("/admin")({
   validateSearch: (search: Record<string, unknown>) => {
