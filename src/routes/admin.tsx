@@ -157,10 +157,20 @@ function AdminPage() {
     [],
   );
 
+  const communeOptions = serviceZones;
+  const neighborhoodOptions =
+    communeOptions.find((commune) => commune.id === vendorForm.communeId)?.neighborhoods ?? [];
+
   const saveVendor = async () => {
     const normalizedPhone = normalizeMoroccoPhoneInput(vendorForm.phoneNumber);
 
-    if (!vendorForm.storeName || !vendorForm.ownerName || !vendorForm.zone || !isValidMoroccoPhone(normalizedPhone)) {
+    if (
+      !vendorForm.storeName ||
+      !vendorForm.ownerName ||
+      !vendorForm.communeId ||
+      !vendorForm.neighborhoodId ||
+      !isValidMoroccoPhone(normalizedPhone)
+    ) {
       toast.error("Please complete all vendor fields.");
       return;
     }
@@ -171,18 +181,64 @@ function AdminPage() {
           storeName: vendorForm.storeName.trim(),
           ownerName: vendorForm.ownerName.trim(),
           phoneNumber: formatMoroccoPhoneForPayload(normalizedPhone),
-          zone: vendorForm.zone.trim(),
+          neighborhoodId: vendorForm.neighborhoodId,
           isActive: vendorForm.isActive,
         },
       });
 
       await vendorsQuery.refetch();
-      setVendorForm({ storeName: "", ownerName: "", phoneNumber: "", zone: "", isActive: true });
+      setVendorForm({
+        storeName: "",
+        ownerName: "",
+        phoneNumber: "",
+        communeId: "",
+        neighborhoodId: "",
+        isActive: true,
+      });
       setIsVendorPanelOpen(false);
       toast.success("Vendor saved successfully.");
     } catch (error) {
       console.error("Failed to save vendor:", error);
       toast.error("Failed to save vendor. Check console for details.");
+    }
+  };
+
+  const saveCommuneHandler = async () => {
+    if (!serviceZoneForm.communeName.trim()) {
+      toast.error("Please enter a commune name.");
+      return;
+    }
+
+    try {
+      await saveCommune({ data: { name: serviceZoneForm.communeName.trim() } });
+      await serviceZonesQuery.refetch();
+      setServiceZoneForm((current) => ({ ...current, communeName: "" }));
+      toast.success("Commune created successfully.");
+    } catch (error) {
+      console.error("Failed to create commune:", error);
+      toast.error("Failed to create commune.");
+    }
+  };
+
+  const saveNeighborhoodHandler = async () => {
+    if (!serviceZoneForm.neighborhoodCommuneId || !serviceZoneForm.neighborhoodName.trim()) {
+      toast.error("Please select a commune and enter a neighborhood name.");
+      return;
+    }
+
+    try {
+      await saveNeighborhood({
+        data: {
+          communeId: serviceZoneForm.neighborhoodCommuneId,
+          name: serviceZoneForm.neighborhoodName.trim(),
+        },
+      });
+      await serviceZonesQuery.refetch();
+      setServiceZoneForm((current) => ({ ...current, neighborhoodName: "" }));
+      toast.success("Neighborhood created successfully.");
+    } catch (error) {
+      console.error("Failed to create neighborhood:", error);
+      toast.error("Failed to create neighborhood.");
     }
   };
 
@@ -235,6 +291,16 @@ function AdminPage() {
                   vendors={vendors}
                   isLoading={vendorsQuery.isLoading}
                   onAddVendor={() => setIsVendorPanelOpen(true)}
+                />
+              ) : null}
+              {tab === "service-zones" ? (
+                <ServiceZonesSection
+                  zones={serviceZones}
+                  isLoading={serviceZonesQuery.isLoading}
+                  form={serviceZoneForm}
+                  onFormChange={setServiceZoneForm}
+                  onSaveCommune={saveCommuneHandler}
+                  onSaveNeighborhood={saveNeighborhoodHandler}
                 />
               ) : null}
               {tab === "catalog" ? <CatalogSection products={masterProducts} onAddProduct={() => setIsProductModalOpen(true)} /> : null}
