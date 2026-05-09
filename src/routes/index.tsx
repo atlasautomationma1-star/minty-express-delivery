@@ -117,13 +117,6 @@ function Index() {
   const [phoneNumber, setPhoneNumber] = useState("");
   const [deliveryNotes, setDeliveryNotes] = useState("");
 
-  const checkoutUser: UserEntity = {
-    id: createEntityId(),
-    fullName,
-    phoneNumber: formatMoroccoPhoneForPayload(phoneNumber),
-    role: "customer",
-  };
-
   const addToCart = (product: Product) => {
     setCartItems((currentItems) => {
       const existingItem = currentItems.find((item) => item.id === product.id);
@@ -182,6 +175,14 @@ function Index() {
       return;
     }
 
+    const nextUser: UserEntity = {
+      id: createEntityId(),
+      fullName: fullName.trim(),
+      phoneNumber: formatMoroccoPhoneForPayload(normalizedPhone),
+      role: "customer",
+      createdAt: new Date().toISOString(),
+    };
+
     const nextOrder: OrderEntity = {
       id: createEntityId(),
       customerName: fullName.trim(),
@@ -190,7 +191,7 @@ function Index() {
       status: "confirmed",
       totalMad: cartTotal,
       itemCount: cartCount,
-      userId: checkoutUser.id,
+      userId: nextUser.id,
       createdAt: new Date().toISOString(),
     };
 
