@@ -51,7 +51,6 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import {
-  createEntityId,
   type MasterProductEntity,
   type VendorEntity,
 } from "@/lib/entities";
@@ -61,9 +60,12 @@ import {
   normalizeMoroccoPhoneInput,
 } from "@/lib/morocco-phone";
 import {
+  createMasterProduct,
+  listMasterProducts,
   createCommune,
   createNeighborhood,
   listServiceZones,
+  type MeasurementUnit,
   type ServiceZoneTree,
 } from "@/lib/locations.functions";
 import { createVendor, listVendors } from "@/lib/vendors.functions";
