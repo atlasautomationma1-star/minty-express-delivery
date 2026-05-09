@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -129,6 +129,7 @@ function Index() {
   const [isSendingAuthCode, setIsSendingAuthCode] = useState(false);
   const [isVerifyingAuthOtp, setIsVerifyingAuthOtp] = useState(false);
   const [customerSession, setCustomerSession] = useState<CustomerSession | null>(null);
+  const locationSyncRef = useRef<string | null>(null);
   const [fullName, setFullName] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [deliveryNotes, setDeliveryNotes] = useState("");
