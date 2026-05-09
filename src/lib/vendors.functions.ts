@@ -24,7 +24,6 @@ interface VendorRow {
   store_name: string;
   owner_name: string;
   phone_number: string;
-  assigned_zone: string;
   neighborhood_id: string | null;
   is_active: boolean;
   created_at: string | null;
@@ -54,7 +53,7 @@ export const listVendors = createServerFn({ method: "GET" }).handler(async () =>
     await Promise.all([
       (supabaseAdmin as any)
         .from("vendors")
-        .select("id, store_name, owner_name, phone_number, assigned_zone, neighborhood_id, is_active, created_at")
+        .select("id, store_name, owner_name, phone_number, neighborhood_id, is_active, created_at")
         .order("created_at", { ascending: false }),
       (supabaseAdmin as any).from("neighborhoods").select("id, name, commune_id"),
       (supabaseAdmin as any).from("communes").select("id, name"),
@@ -83,7 +82,7 @@ export const listVendors = createServerFn({ method: "GET" }).handler(async () =>
       ownerName: vendor.owner_name,
       phoneNumber: vendor.phone_number,
       neighborhoodId: vendor.neighborhood_id,
-      zone: communeName && neighborhood ? `${communeName} / ${neighborhood.name}` : vendor.assigned_zone || "Unassigned",
+      zone: communeName && neighborhood ? `${communeName} / ${neighborhood.name}` : "Unassigned",
       status: vendor.is_active ? "Active" : "Offline",
       createdAt: vendor.created_at ?? undefined,
     };
@@ -108,11 +107,10 @@ export const createVendor = createServerFn({ method: "POST" })
           store_name: data.storeName,
           owner_name: data.ownerName,
           phone_number: payloadPhoneNumber,
-          assigned_zone: "Managed by service zones",
           neighborhood_id: data.neighborhoodId,
           is_active: data.isActive,
         })
-        .select("id, store_name, owner_name, phone_number, assigned_zone, neighborhood_id, is_active, created_at")
+        .select("id, store_name, owner_name, phone_number, neighborhood_id, is_active, created_at")
         .single();
 
       if (error) {
@@ -141,7 +139,7 @@ export const createVendor = createServerFn({ method: "POST" })
         zone:
           (commune as { name?: string } | null)?.name && (neighborhood as NeighborhoodRow | null)?.name
             ? `${(commune as { name: string }).name} / ${(neighborhood as NeighborhoodRow).name}`
-            : row.assigned_zone || "Unassigned",
+            : "Unassigned",
         status: row.is_active ? "Active" : "Offline",
         createdAt: row.created_at ?? undefined,
       } satisfies AdminVendorRecord;
