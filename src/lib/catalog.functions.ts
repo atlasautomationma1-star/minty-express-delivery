@@ -4,10 +4,11 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const measurementUnitSchema = z.enum(["Kg", "Liter", "Piece", "Pack"]);
+const productCategorySchema = z.enum(["Vegetables", "Fruits", "Dairy", "Bakery", "Pantry"]);
 
 const createMasterProductInputSchema = z.object({
   name: z.string().trim().min(1).max(140),
-  category: z.enum(["Vegetables", "Fruits", "Dairy", "Bakery", "Pantry"]),
+  category: productCategorySchema,
   measurementUnit: measurementUnitSchema,
 });
 
@@ -261,4 +262,4 @@ export const getCustomerCatalogByNeighborhood = createServerFn({ method: "POST" 
   });
 
 export type MeasurementUnit = z.infer<typeof measurementUnitSchema>;
-export type ProductCategory = z.infer<typeof createMasterProductInputSchema.shape.category>;
+export type ProductCategory = z.infer<typeof productCategorySchema>;
