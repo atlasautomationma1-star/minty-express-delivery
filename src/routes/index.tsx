@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -35,7 +35,12 @@ import {
 } from "@/lib/morocco-phone";
 import { getCustomerCatalogByNeighborhood } from "@/lib/catalog.functions";
 import type { ProductCategory } from "@/lib/catalog.functions";
-import { createOtpRequest, getCustomerProfileByPhone, verifyOtpCode } from "@/lib/customers.functions";
+import {
+  createOtpRequest,
+  getCustomerProfileByPhone,
+  upsertCustomerNeighborhood,
+  verifyOtpCode,
+} from "@/lib/customers.functions";
 import { listServiceZones } from "@/lib/locations.functions";
 import { createCustomerOrder, upsertCustomerProfile } from "@/lib/orders.functions";
 import heroImage from "@/assets/morocco-cyclist-hero.jpg";
@@ -94,9 +99,15 @@ type CartItem = Product & {
 };
 
 type CheckoutStep = "details" | "success";
-const LOCATION_STORAGE_KEY = "bzaf.selectedNeighborhood";
+const LOCATION_STORAGE_KEY = "bzaf_fresh_location";
 const CUSTOMER_SESSION_STORAGE_KEY = "bzaf.customerSession";
 const OTP_WEBHOOK_URL = "https://n8n.srv961724.hstgr.cloud/webhook/otpwtss";
+
+type PersistedLocation = {
+  communeId: string;
+  neighborhoodId: string;
+  locationLabel: string;
+};
 
 type CustomerAuthStep = "phone" | "otp";
 
@@ -118,18 +129,20 @@ function Index() {
   const [isSendingAuthCode, setIsSendingAuthCode] = useState(false);
   const [isVerifyingAuthOtp, setIsVerifyingAuthOtp] = useState(false);
   const [customerSession, setCustomerSession] = useState<CustomerSession | null>(null);
+  const locationSyncRef = useRef<string | null>(null);
   const [fullName, setFullName] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [deliveryNotes, setDeliveryNotes] = useState("");
   const [selectedCommuneId, setSelectedCommuneId] = useState("");
   const [selectedNeighborhoodId, setSelectedNeighborhoodId] = useState("");
   const [activeCategory, setActiveCategory] = useState<ProductCategory | null>(null);
-  const [isLocationModalOpen, setIsLocationModalOpen] = useState(true);
+  const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
   const submitOrder = useServerFn(createCustomerOrder);
   const saveCustomerProfile = useServerFn(upsertCustomerProfile);
   const fetchServiceZones = useServerFn(listServiceZones);
   const fetchCatalogByNeighborhood = useServerFn(getCustomerCatalogByNeighborhood);
   const fetchCustomerProfileByPhone = useServerFn(getCustomerProfileByPhone);
+  const syncCustomerNeighborhood = useServerFn(upsertCustomerNeighborhood);
   const createOtpRequestFn = useServerFn(createOtpRequest);
   const verifyOtpCodeFn = useServerFn(verifyOtpCode);
   const serviceZonesQuery = useQuery({
@@ -169,6 +182,66 @@ function Index() {
 
     return `${commune.name} / ${neighborhood.name}`;
   }, [selectedCommuneId, selectedNeighborhoodId, serviceZones]);
+
+  const resolveLocationByNeighborhoodId = (neighborhoodId: string) => {
+    for (const commune of serviceZones) {
+      const neighborhood = commune.neighborhoods.find((zone) => zone.id === neighborhoodId);
+      if (neighborhood) {
+        return {
+          communeId: commune.id,
+          neighborhoodId: neighborhood.id,
+          locationLabel: `${commune.name} / ${neighborhood.name}`,
+        } satisfies PersistedLocation;
+      }
+    }
+
+    return null;
+  };
+
+  const persistLocation = (location: PersistedLocation) => {
+    localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(location));
+  };
+
+  const applyLocation = (location: PersistedLocation) => {
+    setSelectedCommuneId(location.communeId);
+    setSelectedNeighborhoodId(location.neighborhoodId);
+    persistLocation(location);
+    setIsLocationModalOpen(false);
+  };
+
+  const readPersistedLocation = () => {
+    const raw = localStorage.getItem(LOCATION_STORAGE_KEY);
+    if (!raw) {
+      return null;
+    }
+
+    try {
+      const parsed = JSON.parse(raw) as
+        | PersistedLocation
+        | {
+            communeId?: string;
+            neighborhoodId?: string;
+          };
+
+      if (!parsed.neighborhoodId) {
+        return null;
+      }
+
+      const resolved = resolveLocationByNeighborhoodId(parsed.neighborhoodId);
+      if (!resolved) {
+        return null;
+      }
+
+      if (!parsed.communeId || parsed.communeId !== resolved.communeId) {
+        persistLocation(resolved);
+      }
+
+      return resolved;
+    } catch {
+      localStorage.removeItem(LOCATION_STORAGE_KEY);
+      return null;
+    }
+  };
 
   const categories = useMemo(() => {
     const counts = new Map<ProductCategory, number>();
@@ -228,29 +301,16 @@ function Index() {
       return;
     }
 
-    const persisted = localStorage.getItem(LOCATION_STORAGE_KEY);
-    if (!persisted) {
-      setIsLocationModalOpen(true);
+    const persistedLocation = readPersistedLocation();
+    if (persistedLocation) {
+      applyLocation(persistedLocation);
       return;
     }
 
-    try {
-      const parsed = JSON.parse(persisted) as { communeId?: string; neighborhoodId?: string };
-      const commune = serviceZones.find((zone) => zone.id === parsed.communeId);
-      const neighborhood = commune?.neighborhoods.find((zone) => zone.id === parsed.neighborhoodId);
-
-      if (commune && neighborhood) {
-        setSelectedCommuneId(commune.id);
-        setSelectedNeighborhoodId(neighborhood.id);
-        setIsLocationModalOpen(false);
-        return;
-      }
-    } catch {
-      // no-op; invalid persisted payload will be replaced by fresh selection
+    if (!customerSession?.phoneNumber && !selectedNeighborhoodId) {
+      setIsLocationModalOpen(true);
     }
-
-    setIsLocationModalOpen(true);
-  }, [serviceZones]);
+  }, [serviceZones, customerSession?.phoneNumber]);
 
   useEffect(() => {
     if (customerSession?.phoneNumber) {
@@ -262,15 +322,55 @@ function Index() {
 
   useEffect(() => {
     const profile = customerProfileQuery.data;
-    if (!profile) {
+    if (customerSession?.phoneNumber && customerProfileQuery.isLoading) {
       return;
     }
 
-    setFullName((current) => (current.trim().length > 0 ? current : (profile.fullName ?? "")));
-    setDeliveryNotes((current) =>
-      current.trim().length > 0 ? current : (profile.savedInstructions ?? ""),
-    );
-  }, [customerProfileQuery.data]);
+    const persistedLocation = readPersistedLocation();
+    if (persistedLocation) {
+      applyLocation(persistedLocation);
+
+      if (
+        customerSession?.phoneNumber &&
+        locationSyncRef.current !== `${customerSession.phoneNumber}:${persistedLocation.neighborhoodId}` &&
+        profile?.neighborhoodId !== persistedLocation.neighborhoodId
+      ) {
+        locationSyncRef.current = `${customerSession.phoneNumber}:${persistedLocation.neighborhoodId}`;
+        void syncCustomerNeighborhood({
+          data: {
+            phoneNumber: customerSession.phoneNumber,
+            neighborhoodId: persistedLocation.neighborhoodId,
+          },
+        }).catch((error) => {
+          console.error("Failed to sync customer neighborhood:", error);
+          locationSyncRef.current = null;
+        });
+      }
+
+      return;
+    }
+
+    if (profile) {
+      setFullName((current) => (current.trim().length > 0 ? current : (profile.fullName ?? "")));
+      setDeliveryNotes((current) =>
+        current.trim().length > 0 ? current : (profile.savedInstructions ?? ""),
+      );
+
+      const profileLocation = resolveLocationByNeighborhoodId(profile.neighborhoodId);
+      if (profileLocation) {
+        applyLocation(profileLocation);
+        return;
+      }
+    }
+
+    setIsLocationModalOpen(true);
+  }, [
+    customerProfileQuery.data,
+    customerProfileQuery.isLoading,
+    customerSession?.phoneNumber,
+    serviceZones,
+    syncCustomerNeighborhood,
+  ]);
 
   const normalizedAuthPhone = useMemo(
     () => normalizeMoroccoPhoneInput(authPhoneInput),
@@ -514,19 +614,44 @@ function Index() {
     !!customerSession?.phoneNumber &&
     !!selectedNeighborhoodId;
 
-  const saveLocationSelection = () => {
+  const saveLocationSelection = async () => {
     if (!selectedCommuneId || !selectedNeighborhoodId) {
       toast.error("Please select both commune and neighborhood.");
       return;
     }
 
-    localStorage.setItem(
-      LOCATION_STORAGE_KEY,
-      JSON.stringify({
-        communeId: selectedCommuneId,
-        neighborhoodId: selectedNeighborhoodId,
-      }),
-    );
+    const commune = serviceZones.find((zone) => zone.id === selectedCommuneId);
+    const neighborhood = commune?.neighborhoods.find((zone) => zone.id === selectedNeighborhoodId);
+
+    if (!commune || !neighborhood) {
+      toast.error("Invalid location selection. Please try again.");
+      return;
+    }
+
+    const location = {
+      communeId: commune.id,
+      neighborhoodId: neighborhood.id,
+      locationLabel: `${commune.name} / ${neighborhood.name}`,
+    } satisfies PersistedLocation;
+
+    persistLocation(location);
+
+    if (customerSession?.phoneNumber) {
+      try {
+        locationSyncRef.current = `${customerSession.phoneNumber}:${location.neighborhoodId}`;
+        await syncCustomerNeighborhood({
+          data: {
+            phoneNumber: customerSession.phoneNumber,
+            neighborhoodId: location.neighborhoodId,
+          },
+        });
+      } catch (error) {
+        console.error("Failed to sync customer neighborhood:", error);
+        locationSyncRef.current = null;
+        toast.error("Location saved locally, but cloud sync failed. Please retry.");
+      }
+    }
+
     setIsLocationModalOpen(false);
     toast.success("Delivery location saved.");
   };
@@ -583,6 +708,14 @@ function Index() {
             </button>
           </div>
           <div className="mx-auto w-full max-w-6xl px-4 pb-3 sm:hidden">
+            <button
+              type="button"
+              onClick={() => setIsLocationModalOpen(true)}
+              className="mb-2 inline-flex items-center gap-1 rounded-xl border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-muted"
+            >
+              <MapPin className="size-3.5 text-primary" />
+              {selectedLocationLabel}
+            </button>
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <input
