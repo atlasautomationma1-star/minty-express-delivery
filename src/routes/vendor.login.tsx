@@ -8,6 +8,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Label } from "@/components/ui/label";
+import {
+  formatMoroccoPhoneForPayload,
+  isValidMoroccoPhone,
+  normalizeMoroccoPhoneInput,
+} from "@/lib/morocco-phone";
 
 type VendorLoginStep = "phone" | "otp";
 
@@ -40,22 +45,18 @@ function VendorLoginPage() {
   const [isSendingCode, setIsSendingCode] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
 
-  const normalizedPhone = useMemo(
-    () => phoneNumber.replace(/\D/g, "").slice(0, 9),
-    [phoneNumber],
-  );
-
-  const isValidMoroccoPhone = normalizedPhone.length === 9;
+  const normalizedPhone = useMemo(() => normalizeMoroccoPhoneInput(phoneNumber), [phoneNumber]);
+  const isPhoneValid = isValidMoroccoPhone(normalizedPhone);
 
   const sendCodeViaWhatsApp = async () => {
-    if (!isValidMoroccoPhone) {
+    if (!isPhoneValid) {
       toast.error("Please enter a valid Moroccan phone number.");
       return;
     }
 
     setIsSendingCode(true);
     try {
-      const fullPhoneNumber = `+212${normalizedPhone}`;
+      const fullPhoneNumber = formatMoroccoPhoneForPayload(normalizedPhone);
 
       const response = await fetch(OTP_WEBHOOK_URL, {
         method: "POST",
@@ -125,7 +126,7 @@ function VendorLoginPage() {
                     autoComplete="tel"
                     placeholder="6XXXXXXXX"
                     value={phoneNumber}
-                    onChange={(event) => setPhoneNumber(event.target.value)}
+                    onChange={(event) => setPhoneNumber(normalizeMoroccoPhoneInput(event.target.value))}
                     className="h-12 border-0 text-base shadow-none focus-visible:ring-0"
                     aria-describedby="phone-help"
                   />
@@ -140,7 +141,7 @@ function VendorLoginPage() {
                 variant="default"
                 size="xl"
                 className="mt-4 w-full"
-                disabled={!isValidMoroccoPhone || isSendingCode}
+                disabled={!isPhoneValid || isSendingCode}
                 onClick={sendCodeViaWhatsApp}
               >
                 <MessageCircle className="h-5 w-5" aria-hidden="true" />
