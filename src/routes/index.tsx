@@ -35,7 +35,12 @@ import {
 } from "@/lib/morocco-phone";
 import { getCustomerCatalogByNeighborhood } from "@/lib/catalog.functions";
 import type { ProductCategory } from "@/lib/catalog.functions";
-import { createOtpRequest, getCustomerProfileByPhone, verifyOtpCode } from "@/lib/customers.functions";
+import {
+  createOtpRequest,
+  getCustomerProfileByPhone,
+  upsertCustomerNeighborhood,
+  verifyOtpCode,
+} from "@/lib/customers.functions";
 import { listServiceZones } from "@/lib/locations.functions";
 import { createCustomerOrder, upsertCustomerProfile } from "@/lib/orders.functions";
 import heroImage from "@/assets/morocco-cyclist-hero.jpg";
@@ -94,9 +99,15 @@ type CartItem = Product & {
 };
 
 type CheckoutStep = "details" | "success";
-const LOCATION_STORAGE_KEY = "bzaf.selectedNeighborhood";
+const LOCATION_STORAGE_KEY = "bzaf_fresh_location";
 const CUSTOMER_SESSION_STORAGE_KEY = "bzaf.customerSession";
 const OTP_WEBHOOK_URL = "https://n8n.srv961724.hstgr.cloud/webhook/otpwtss";
+
+type PersistedLocation = {
+  communeId: string;
+  neighborhoodId: string;
+  locationLabel: string;
+};
 
 type CustomerAuthStep = "phone" | "otp";
 
@@ -124,12 +135,13 @@ function Index() {
   const [selectedCommuneId, setSelectedCommuneId] = useState("");
   const [selectedNeighborhoodId, setSelectedNeighborhoodId] = useState("");
   const [activeCategory, setActiveCategory] = useState<ProductCategory | null>(null);
-  const [isLocationModalOpen, setIsLocationModalOpen] = useState(true);
+  const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
   const submitOrder = useServerFn(createCustomerOrder);
   const saveCustomerProfile = useServerFn(upsertCustomerProfile);
   const fetchServiceZones = useServerFn(listServiceZones);
   const fetchCatalogByNeighborhood = useServerFn(getCustomerCatalogByNeighborhood);
   const fetchCustomerProfileByPhone = useServerFn(getCustomerProfileByPhone);
+  const syncCustomerNeighborhood = useServerFn(upsertCustomerNeighborhood);
   const createOtpRequestFn = useServerFn(createOtpRequest);
   const verifyOtpCodeFn = useServerFn(verifyOtpCode);
   const serviceZonesQuery = useQuery({
@@ -169,6 +181,66 @@ function Index() {
 
     return `${commune.name} / ${neighborhood.name}`;
   }, [selectedCommuneId, selectedNeighborhoodId, serviceZones]);
+
+  const resolveLocationByNeighborhoodId = (neighborhoodId: string) => {
+    for (const commune of serviceZones) {
+      const neighborhood = commune.neighborhoods.find((zone) => zone.id === neighborhoodId);
+      if (neighborhood) {
+        return {
+          communeId: commune.id,
+          neighborhoodId: neighborhood.id,
+          locationLabel: `${commune.name} / ${neighborhood.name}`,
+        } satisfies PersistedLocation;
+      }
+    }
+
+    return null;
+  };
+
+  const persistLocation = (location: PersistedLocation) => {
+    localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(location));
+  };
+
+  const applyLocation = (location: PersistedLocation) => {
+    setSelectedCommuneId(location.communeId);
+    setSelectedNeighborhoodId(location.neighborhoodId);
+    persistLocation(location);
+    setIsLocationModalOpen(false);
+  };
+
+  const readPersistedLocation = () => {
+    const raw = localStorage.getItem(LOCATION_STORAGE_KEY);
+    if (!raw) {
+      return null;
+    }
+
+    try {
+      const parsed = JSON.parse(raw) as
+        | PersistedLocation
+        | {
+            communeId?: string;
+            neighborhoodId?: string;
+          };
+
+      if (!parsed.neighborhoodId) {
+        return null;
+      }
+
+      const resolved = resolveLocationByNeighborhoodId(parsed.neighborhoodId);
+      if (!resolved) {
+        return null;
+      }
+
+      if (!parsed.communeId || parsed.communeId !== resolved.communeId) {
+        persistLocation(resolved);
+      }
+
+      return resolved;
+    } catch {
+      localStorage.removeItem(LOCATION_STORAGE_KEY);
+      return null;
+    }
+  };
 
   const categories = useMemo(() => {
     const counts = new Map<ProductCategory, number>();
