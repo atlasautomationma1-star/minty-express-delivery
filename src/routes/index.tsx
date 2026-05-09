@@ -301,29 +301,16 @@ function Index() {
       return;
     }
 
-    const persisted = localStorage.getItem(LOCATION_STORAGE_KEY);
-    if (!persisted) {
-      setIsLocationModalOpen(true);
+    const persistedLocation = readPersistedLocation();
+    if (persistedLocation) {
+      applyLocation(persistedLocation);
       return;
     }
 
-    try {
-      const parsed = JSON.parse(persisted) as { communeId?: string; neighborhoodId?: string };
-      const commune = serviceZones.find((zone) => zone.id === parsed.communeId);
-      const neighborhood = commune?.neighborhoods.find((zone) => zone.id === parsed.neighborhoodId);
-
-      if (commune && neighborhood) {
-        setSelectedCommuneId(commune.id);
-        setSelectedNeighborhoodId(neighborhood.id);
-        setIsLocationModalOpen(false);
-        return;
-      }
-    } catch {
-      // no-op; invalid persisted payload will be replaced by fresh selection
+    if (!customerSession?.phoneNumber && !selectedNeighborhoodId) {
+      setIsLocationModalOpen(true);
     }
-
-    setIsLocationModalOpen(true);
-  }, [serviceZones]);
+  }, [serviceZones, customerSession?.phoneNumber]);
 
   useEffect(() => {
     if (customerSession?.phoneNumber) {
@@ -335,15 +322,51 @@ function Index() {
 
   useEffect(() => {
     const profile = customerProfileQuery.data;
-    if (!profile) {
+    if (customerSession?.phoneNumber && customerProfileQuery.isLoading) {
       return;
     }
 
-    setFullName((current) => (current.trim().length > 0 ? current : (profile.fullName ?? "")));
-    setDeliveryNotes((current) =>
-      current.trim().length > 0 ? current : (profile.savedInstructions ?? ""),
-    );
-  }, [customerProfileQuery.data]);
+    if (profile) {
+      setFullName((current) => (current.trim().length > 0 ? current : (profile.fullName ?? "")));
+      setDeliveryNotes((current) =>
+        current.trim().length > 0 ? current : (profile.savedInstructions ?? ""),
+      );
+
+      const profileLocation = resolveLocationByNeighborhoodId(profile.neighborhoodId);
+      if (profileLocation) {
+        applyLocation(profileLocation);
+        return;
+      }
+    }
+
+    const persistedLocation = readPersistedLocation();
+    if (persistedLocation) {
+      applyLocation(persistedLocation);
+
+      if (customerSession?.phoneNumber && locationSyncRef.current !== `${customerSession.phoneNumber}:${persistedLocation.neighborhoodId}`) {
+        locationSyncRef.current = `${customerSession.phoneNumber}:${persistedLocation.neighborhoodId}`;
+        void syncCustomerNeighborhood({
+          data: {
+            phoneNumber: customerSession.phoneNumber,
+            neighborhoodId: persistedLocation.neighborhoodId,
+          },
+        }).catch((error) => {
+          console.error("Failed to sync customer neighborhood:", error);
+          locationSyncRef.current = null;
+        });
+      }
+
+      return;
+    }
+
+    setIsLocationModalOpen(true);
+  }, [
+    customerProfileQuery.data,
+    customerProfileQuery.isLoading,
+    customerSession?.phoneNumber,
+    serviceZones,
+    syncCustomerNeighborhood,
+  ]);
 
   const normalizedAuthPhone = useMemo(
     () => normalizeMoroccoPhoneInput(authPhoneInput),
@@ -587,19 +610,44 @@ function Index() {
     !!customerSession?.phoneNumber &&
     !!selectedNeighborhoodId;
 
-  const saveLocationSelection = () => {
+  const saveLocationSelection = async () => {
     if (!selectedCommuneId || !selectedNeighborhoodId) {
       toast.error("Please select both commune and neighborhood.");
       return;
     }
 
-    localStorage.setItem(
-      LOCATION_STORAGE_KEY,
-      JSON.stringify({
-        communeId: selectedCommuneId,
-        neighborhoodId: selectedNeighborhoodId,
-      }),
-    );
+    const commune = serviceZones.find((zone) => zone.id === selectedCommuneId);
+    const neighborhood = commune?.neighborhoods.find((zone) => zone.id === selectedNeighborhoodId);
+
+    if (!commune || !neighborhood) {
+      toast.error("Invalid location selection. Please try again.");
+      return;
+    }
+
+    const location = {
+      communeId: commune.id,
+      neighborhoodId: neighborhood.id,
+      locationLabel: `${commune.name} / ${neighborhood.name}`,
+    } satisfies PersistedLocation;
+
+    persistLocation(location);
+
+    if (customerSession?.phoneNumber) {
+      try {
+        locationSyncRef.current = `${customerSession.phoneNumber}:${location.neighborhoodId}`;
+        await syncCustomerNeighborhood({
+          data: {
+            phoneNumber: customerSession.phoneNumber,
+            neighborhoodId: location.neighborhoodId,
+          },
+        });
+      } catch (error) {
+        console.error("Failed to sync customer neighborhood:", error);
+        locationSyncRef.current = null;
+        toast.error("Location saved locally, but cloud sync failed. Please retry.");
+      }
+    }
+
     setIsLocationModalOpen(false);
     toast.success("Delivery location saved.");
   };
