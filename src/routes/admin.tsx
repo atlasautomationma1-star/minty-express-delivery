@@ -579,6 +579,220 @@ function AdminPage() {
         </SheetContent>
       </Sheet>
 
+      <Sheet
+        open={isManageVendorPanelOpen}
+        onOpenChange={(open) => {
+          setIsManageVendorPanelOpen(open);
+          if (!open) {
+            setSelectedVendor(null);
+          }
+        }}
+      >
+        <SheetContent side="right" className="w-full max-w-2xl overflow-y-auto p-0">
+          <div className="sticky top-0 z-10 border-b border-border bg-background/95 px-6 py-5 backdrop-blur">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Vendor Profile & Management</p>
+                <h3 className="mt-1 text-lg font-semibold text-foreground">
+                  {manageVendorForm.storeName || selectedVendor?.storeName || "Vendor"}
+                </h3>
+              </div>
+              <div className="flex items-center gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {manageVendorForm.isActive ? "Active" : "Suspended"}
+                </span>
+                <Switch
+                  checked={manageVendorForm.isActive}
+                  disabled={isUpdatingVendorState || !manageVendorForm.vendorId}
+                  onCheckedChange={handleVendorActiveStateToggle}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="px-6 py-5">
+            <Tabs defaultValue="edit-details" className="space-y-4">
+              <TabsList className="grid w-full grid-cols-2 rounded-xl">
+                <TabsTrigger value="edit-details">Edit Details</TabsTrigger>
+                <TabsTrigger value="sales-analytics">Sales Analytics</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="edit-details" className="space-y-4">
+                <div className="space-y-2">
+                  <label htmlFor="manage-store-name" className="text-sm font-medium text-foreground">Store Name</label>
+                  <input
+                    id="manage-store-name"
+                    value={manageVendorForm.storeName}
+                    onChange={(event) =>
+                      setManageVendorForm((current) => ({
+                        ...current,
+                        storeName: event.target.value,
+                      }))
+                    }
+                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label htmlFor="manage-owner-name" className="text-sm font-medium text-foreground">Owner Name</label>
+                  <input
+                    id="manage-owner-name"
+                    value={manageVendorForm.ownerName}
+                    onChange={(event) =>
+                      setManageVendorForm((current) => ({
+                        ...current,
+                        ownerName: event.target.value,
+                      }))
+                    }
+                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label htmlFor="manage-phone-number" className="text-sm font-medium text-foreground">Phone Number</label>
+                  <div className="flex h-10 items-center overflow-hidden rounded-md border border-input bg-background focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-ring/30">
+                    <span className="px-3 text-sm font-medium text-muted-foreground">+212</span>
+                    <input
+                      id="manage-phone-number"
+                      value={manageVendorForm.phoneNumber}
+                      onChange={(event) =>
+                        setManageVendorForm((current) => ({
+                          ...current,
+                          phoneNumber: normalizeMoroccoPhoneInput(event.target.value),
+                        }))
+                      }
+                      placeholder="6XXXXXXXX"
+                      inputMode="numeric"
+                      autoComplete="tel"
+                      className="h-full w-full border-0 bg-transparent px-1.5 pr-3 text-sm outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <label htmlFor="manage-vendor-commune" className="text-sm font-medium text-foreground">Jamaa Tourabiya</label>
+                    <select
+                      id="manage-vendor-commune"
+                      value={manageVendorForm.communeId}
+                      onChange={(event) =>
+                        setManageVendorForm((current) => ({
+                          ...current,
+                          communeId: event.target.value,
+                          neighborhoodId: "",
+                        }))
+                      }
+                      className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+                    >
+                      <option value="">Select commune</option>
+                      {communeOptions.map((commune) => (
+                        <option key={commune.id} value={commune.id}>
+                          {commune.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label htmlFor="manage-vendor-neighborhood" className="text-sm font-medium text-foreground">Hay / Douar</label>
+                    <select
+                      id="manage-vendor-neighborhood"
+                      value={manageVendorForm.neighborhoodId}
+                      onChange={(event) =>
+                        setManageVendorForm((current) => ({
+                          ...current,
+                          neighborhoodId: event.target.value,
+                        }))
+                      }
+                      disabled={!manageVendorForm.communeId}
+                      className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition disabled:cursor-not-allowed disabled:opacity-60 focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+                    >
+                      <option value="">Select neighborhood</option>
+                      {manageNeighborhoodOptions.map((neighborhood) => (
+                        <option key={neighborhood.id} value={neighborhood.id}>
+                          {neighborhood.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <Button
+                  variant="hero"
+                  className="w-full rounded-lg"
+                  disabled={isUpdatingVendorDetails}
+                  onClick={handleUpdateVendorDetails}
+                >
+                  {isUpdatingVendorDetails ? "Updating..." : "Update Vendor Details"}
+                </Button>
+              </TabsContent>
+
+              <TabsContent value="sales-analytics" className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <article className="rounded-xl border border-border bg-card p-4 shadow-sm transition hover:shadow-md">
+                    <p className="text-xs text-muted-foreground">Today's Revenue (MAD)</p>
+                    <p className="mt-2 text-xl font-semibold text-foreground">
+                      {Math.round((analyticsQuery.data ?? emptyVendorAnalytics).todaysRevenueMad)}
+                    </p>
+                  </article>
+                  <article className="rounded-xl border border-border bg-card p-4 shadow-sm transition hover:shadow-md">
+                    <p className="text-xs text-muted-foreground">Total All-Time Sales (MAD)</p>
+                    <p className="mt-2 text-xl font-semibold text-foreground">
+                      {Math.round((analyticsQuery.data ?? emptyVendorAnalytics).totalAllTimeSalesMad)}
+                    </p>
+                  </article>
+                  <article className="rounded-xl border border-border bg-card p-4 shadow-sm transition hover:shadow-md">
+                    <p className="text-xs text-muted-foreground">Total Completed Orders</p>
+                    <p className="mt-2 text-xl font-semibold text-foreground">
+                      {(analyticsQuery.data ?? emptyVendorAnalytics).totalCompletedOrders}
+                    </p>
+                  </article>
+                </div>
+
+                <div className="overflow-hidden rounded-xl border border-border">
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
+                      <tr>
+                        <th className="px-3 py-2">Order ID</th>
+                        <th className="px-3 py-2">Status</th>
+                        <th className="px-3 py-2">Total</th>
+                        <th className="px-3 py-2">Date</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {analyticsQuery.isLoading ? (
+                        <tr>
+                          <td colSpan={4} className="px-3 py-8 text-center text-sm text-muted-foreground">
+                            Loading analytics...
+                          </td>
+                        </tr>
+                      ) : (analyticsQuery.data ?? emptyVendorAnalytics).lastFiveOrders.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="px-3 py-8 text-center text-sm text-muted-foreground">
+                            No recent orders for this vendor.
+                          </td>
+                        </tr>
+                      ) : (
+                        (analyticsQuery.data ?? emptyVendorAnalytics).lastFiveOrders.map((order) => (
+                          <tr key={order.id} className="border-t border-border bg-card">
+                            <td className="px-3 py-2 font-medium text-foreground">#{order.id.slice(0, 8)}</td>
+                            <td className="px-3 py-2 text-muted-foreground">{order.status}</td>
+                            <td className="px-3 py-2 text-muted-foreground">{Math.round(order.totalMad)} MAD</td>
+                            <td className="px-3 py-2 text-muted-foreground">
+                              {new Date(order.createdAt).toLocaleDateString()}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </TabsContent>
+            </Tabs>
+          </div>
+        </SheetContent>
+      </Sheet>
+
       <Dialog open={isProductModalOpen} onOpenChange={setIsProductModalOpen}>
         <DialogContent className="w-[95vw] max-w-md">
           <DialogHeader>
