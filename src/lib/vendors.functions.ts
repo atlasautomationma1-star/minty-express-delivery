@@ -69,7 +69,6 @@ export const createVendor = createServerFn({ method: "POST" })
 
       const payloadPhoneNumber = formatMoroccoPhoneForPayload(normalizedPhone);
 
-      const { data: inserted, error } = await supabaseAdmin
       const { data: inserted, error } = await (supabaseAdmin as any)
         .from("vendors")
         .insert({
