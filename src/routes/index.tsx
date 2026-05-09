@@ -117,6 +117,7 @@ function Index() {
     queryKey: ["customer", "catalog", selectedNeighborhoodId],
     queryFn: () => fetchCatalogByNeighborhood({ data: { neighborhoodId: selectedNeighborhoodId } }),
     enabled: !!selectedNeighborhoodId,
+    refetchInterval: selectedNeighborhoodId ? 5_000 : false,
   });
 
   const serviceZones = serviceZonesQuery.data ?? [];
