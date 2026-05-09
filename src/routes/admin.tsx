@@ -69,6 +69,7 @@ import {
   createMasterProduct,
   listMasterProducts,
   type MeasurementUnit,
+  type ProductCategory,
 } from "@/lib/catalog.functions";
 import {
   createVendor,
@@ -101,6 +102,7 @@ const emptyVendorAnalytics: VendorSalesAnalytics = {
 
 const initialMasterProducts: MasterProductEntity[] = [];
 const measurementUnits: MeasurementUnit[] = ["Kg", "Liter", "Piece", "Pack"];
+const productCategories: ProductCategory[] = ["Vegetables", "Fruits", "Dairy", "Bakery", "Pantry"];
 
 export const Route = createFileRoute("/admin")({
   validateSearch: (search: Record<string, unknown>) => {
@@ -155,7 +157,7 @@ function AdminPage() {
       (row): MasterProductEntity => ({
         id: row.id,
         name: row.product_name,
-        category: "General",
+        category: row.category,
         measurementUnit: row.measurement_unit,
         createdAt: row.created_at,
       }),
@@ -184,7 +186,7 @@ function AdminPage() {
 
   const [productForm, setProductForm] = useState({
     name: "",
-    category: "Vegetables",
+    category: "Vegetables" as ProductCategory,
     measurementUnit: "Piece" as MeasurementUnit,
   });
   const [manageVendorForm, setManageVendorForm] = useState({
@@ -390,6 +392,7 @@ function AdminPage() {
       await saveMasterProductToDatabase({
         data: {
           name: productForm.name.trim(),
+          category: productForm.category,
           measurementUnit: productForm.measurementUnit,
         },
       });
@@ -829,14 +832,19 @@ function AdminPage() {
               <select
                 id="category"
                 value={productForm.category}
-                onChange={(event) => setProductForm((current) => ({ ...current, category: event.target.value }))}
+                  onChange={(event) =>
+                    setProductForm((current) => ({
+                      ...current,
+                      category: event.target.value as ProductCategory,
+                    }))
+                  }
                 className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
               >
-                <option value="Vegetables">Vegetables</option>
-                <option value="Fruits">Fruits</option>
-                <option value="Dairy">Dairy</option>
-                <option value="Bakery">Bakery</option>
-                <option value="Pantry">Pantry</option>
+                  {productCategories.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
               </select>
             </div>
 
