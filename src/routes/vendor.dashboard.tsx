@@ -1,15 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import {
-  BadgeCheck,
-  Clock3,
-  LogOut,
-  Package,
-  ShoppingBag,
-  Store,
-  Truck,
-  XCircle,
-} from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { BadgeCheck, Clock3, LogOut, Package, ShoppingBag, Store, Truck } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -24,14 +17,21 @@ import {
 } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  createVendorOrder,
-  createVendorOrderItem,
-  transitionVendorOrder,
-  type VendorOrder,
-} from "@/lib/vendor-order-domain";
+import { getVendorDashboardData, updateVendorOrderStatus } from "@/lib/orders.functions";
 
 type VendorQueueTab = "new" | "preparing" | "ready";
+
+type DashboardOrder = {
+  id: string;
+  customerName: string;
+  customerPhone: string;
+  deliveryNotes: string;
+  status: "new" | "preparing" | "ready" | "delivered";
+  totalMad: number;
+  itemCount: number;
+  items: Array<{ name: string; quantity: number; unitPriceMad: number }>;
+  createdAt: string;
+};
 
 export const Route = createFileRoute("/vendor/dashboard")({
   head: () => ({
@@ -50,8 +50,33 @@ function VendorDashboardPage() {
   const navigate = useNavigate({ from: "/vendor/dashboard" });
   const [isOnline, setIsOnline] = useState(true);
   const [activeTab, setActiveTab] = useState<VendorQueueTab>("new");
-  const [orders, setOrders] = useState<VendorOrder[]>([]);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [isUpdating, setIsUpdating] = useState<string | null>(null);
+
+  const fetchDashboardData = useServerFn(getVendorDashboardData);
+  const updateStatus = useServerFn(updateVendorOrderStatus);
+
+  const dashboardQuery = useQuery({
+    queryKey: ["vendor", "dashboard"],
+    queryFn: () => fetchDashboardData(),
+  });
+
+  const vendorStoreName = dashboardQuery.data?.vendor?.storeName ?? "Vendor Store";
+
+  const orders = useMemo<DashboardOrder[]>(() => {
+    const rows = dashboardQuery.data?.orders ?? [];
+    return rows.map((row) => ({
+      id: row.id,
+      customerName: row.customer_name,
+      customerPhone: row.customer_phone,
+      deliveryNotes: row.delivery_notes,
+      status: row.status,
+      totalMad: Number(row.total_price ?? 0),
+      itemCount: Number(row.item_count ?? 0),
+      items: Array.isArray(row.order_items) ? row.order_items : [],
+      createdAt: row.created_at,
+    }));
+  }, [dashboardQuery.data]);
 
   const selectedOrder = useMemo(
     () => orders.find((order) => order.id === selectedOrderId) ?? null,
@@ -60,81 +85,44 @@ function VendorDashboardPage() {
 
   const queue = useMemo(
     () => ({
-      new: orders.filter((order) => order.status === "placed"),
-      preparing: orders.filter(
-        (order) => order.status === "vendor_accepted" || order.status === "preparing",
-      ),
-      ready: orders.filter((order) => order.status === "ready_for_pickup"),
+      new: orders.filter((order) => order.status === "new"),
+      preparing: orders.filter((order) => order.status === "preparing"),
+      ready: orders.filter((order) => order.status === "ready" || order.status === "delivered"),
     }),
     [orders],
   );
 
-  const handleAcceptOrder = (orderId: string) => {
-    setOrders((current) =>
-      current.map((order) => {
-        if (order.id !== orderId) {
-          return order;
-        }
-
-        return transitionVendorOrder(order, "vendor_accepted");
-      }),
-    );
-
-    toast.success("Order accepted.");
+  const handleAcceptOrder = async (orderId: string) => {
+    try {
+      setIsUpdating(orderId);
+      await updateStatus({ data: { orderId, nextStatus: "preparing" } });
+      await dashboardQuery.refetch();
+      toast.success("Order moved to preparing.");
+    } catch (error) {
+      console.error("Failed to accept order:", error);
+      toast.error("Failed to update order status.");
+    } finally {
+      setIsUpdating(null);
+    }
   };
 
-  const handleRejectOrder = (orderId: string) => {
-    setOrders((current) =>
-      current.map((order) =>
-        order.id === orderId ? transitionVendorOrder(order, "vendor_rejected") : order,
-      ),
-    );
-
-    setSelectedOrderId((current) => (current === orderId ? null : current));
-    toast.success("Order rejected.");
-  };
-
-  const handleMarkReady = (orderId: string) => {
-    setOrders((current) =>
-      current.map((order) => {
-        if (order.id !== orderId) {
-          return order;
-        }
-
-        const movedToPreparing = transitionVendorOrder(order, "preparing");
-        return transitionVendorOrder(movedToPreparing, "ready_for_pickup");
-      }),
-    );
-
-    toast.success("Order marked as ready for pickup.");
+  const handleMarkReady = async (orderId: string) => {
+    try {
+      setIsUpdating(orderId);
+      await updateStatus({ data: { orderId, nextStatus: "ready" } });
+      await dashboardQuery.refetch();
+      toast.success("Order marked as ready.");
+    } catch (error) {
+      console.error("Failed to mark order as ready:", error);
+      toast.error("Failed to update order status.");
+    } finally {
+      setIsUpdating(null);
+    }
   };
 
   const handleLogout = async () => {
     toast.success("Logged out successfully.");
     await navigate({ to: "/vendor/login" });
-  };
-
-  const createDemoOrder = () => {
-    const bread = createVendorOrderItem({
-      name: "Khobz Artisan Bread",
-      quantity: 2,
-      unitPriceMad: 8,
-    });
-
-    const milk = createVendorOrderItem({
-      name: "Full Cream Milk",
-      quantity: 1,
-      unitPriceMad: 12,
-    });
-
-    const order = createVendorOrder({
-      customerName: "Customer",
-      status: "placed",
-      items: [bread, milk],
-      totalMad: bread.quantity * bread.unitPriceMad + milk.quantity * milk.unitPriceMad,
-    });
-
-    setOrders((current) => [order, ...current]);
   };
 
   const handleTabChange = (value: string) => {
@@ -153,7 +141,7 @@ function VendorDashboardPage() {
                 <Store className="size-5" />
               </span>
               <div>
-                <h1 className="text-lg font-semibold text-foreground">Atlas Fresh Vendor Dashboard</h1>
+                <h1 className="text-lg font-semibold text-foreground">{vendorStoreName} Dashboard</h1>
                 <p className="text-sm text-muted-foreground">Live fulfillment queue</p>
               </div>
             </div>
@@ -172,11 +160,9 @@ function VendorDashboardPage() {
         </header>
 
         <section className="rounded-xl border border-border bg-card p-4 shadow-sm">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="text-base font-semibold text-foreground">Live Orders Queue</h2>
-            <Button variant="outline" className="rounded-md" onClick={createDemoOrder}>
-              Simulate Incoming Order
-            </Button>
+            {dashboardQuery.isLoading ? <span className="text-sm text-muted-foreground">Loading...</span> : null}
           </div>
 
           <Tabs value={activeTab} onValueChange={handleTabChange}>
@@ -201,9 +187,9 @@ function VendorDashboardPage() {
                     key={order.id}
                     order={order}
                     tab="new"
+                    isUpdating={isUpdating === order.id}
                     onOpenDetails={() => setSelectedOrderId(order.id)}
                     onAccept={() => handleAcceptOrder(order.id)}
-                    onReject={() => handleRejectOrder(order.id)}
                   />
                 ))
               )}
@@ -218,6 +204,7 @@ function VendorDashboardPage() {
                     key={order.id}
                     order={order}
                     tab="preparing"
+                    isUpdating={isUpdating === order.id}
                     onOpenDetails={() => setSelectedOrderId(order.id)}
                     onMarkReady={() => handleMarkReady(order.id)}
                   />
@@ -234,6 +221,7 @@ function VendorDashboardPage() {
                     key={order.id}
                     order={order}
                     tab="ready"
+                    isUpdating={false}
                     onOpenDetails={() => setSelectedOrderId(order.id)}
                   />
                 ))
@@ -254,14 +242,18 @@ function VendorDashboardPage() {
 
           {selectedOrder ? (
             <div className="space-y-3">
-              <div className="rounded-md border border-border bg-muted/30 p-3">
+              <div className="rounded-md border border-border bg-muted/30 p-3 space-y-1">
                 <p className="text-sm text-muted-foreground">Customer</p>
                 <p className="text-sm font-medium text-foreground">{selectedOrder.customerName}</p>
+                <p className="text-xs text-muted-foreground">{selectedOrder.customerPhone}</p>
+                {selectedOrder.deliveryNotes ? (
+                  <p className="text-xs text-muted-foreground">{selectedOrder.deliveryNotes}</p>
+                ) : null}
               </div>
 
               <div className="space-y-2">
-                {selectedOrder.items.map((item) => (
-                  <div key={item.id} className="flex items-center justify-between rounded-md border border-border p-3">
+                {selectedOrder.items.map((item, index) => (
+                  <div key={`${selectedOrder.id}-${index}`} className="flex items-center justify-between rounded-md border border-border p-3">
                     <p className="text-sm text-foreground">
                       {item.quantity}x {item.name}
                     </p>
@@ -293,20 +285,18 @@ function VendorDashboardPage() {
 function OrderCard({
   order,
   tab,
+  isUpdating,
   onOpenDetails,
   onAccept,
-  onReject,
   onMarkReady,
 }: {
-  order: VendorOrder;
+  order: DashboardOrder;
   tab: VendorQueueTab;
+  isUpdating: boolean;
   onOpenDetails: () => void;
   onAccept?: () => void;
-  onReject?: () => void;
   onMarkReady?: () => void;
 }) {
-  const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
-
   return (
     <article className="rounded-lg border border-border bg-background p-3 shadow-sm transition hover:border-primary/35">
       <button type="button" onClick={onOpenDetails} className="w-full text-left">
@@ -319,29 +309,25 @@ function OrderCard({
         </div>
 
         <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
-          <InfoPill icon={Package} label={`${itemCount} items`} />
+          <InfoPill icon={Package} label={`${order.itemCount} items`} />
           <InfoPill icon={ShoppingBag} label={`${order.totalMad} MAD`} />
-          <InfoPill icon={Clock3} label={timeElapsed(order.createdAt)} />
+          <InfoPill icon={Clock3} label={createdAtLabel(order.createdAt)} />
         </div>
       </button>
 
       {tab === "new" ? (
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <Button variant="hero" className="rounded-md" onClick={onAccept}>
+        <div className="mt-3 grid grid-cols-1 gap-2">
+          <Button variant="hero" className="rounded-md" onClick={onAccept} disabled={isUpdating}>
             <BadgeCheck className="size-4" />
-            Accept Order
-          </Button>
-          <Button variant="destructive" className="rounded-md" onClick={onReject}>
-            <XCircle className="size-4" />
-            Reject
+            {isUpdating ? "Updating..." : "Accept Order"}
           </Button>
         </div>
       ) : null}
 
       {tab === "preparing" ? (
-        <Button variant="hero" className="mt-3 w-full rounded-md" onClick={onMarkReady}>
+        <Button variant="hero" className="mt-3 w-full rounded-md" onClick={onMarkReady} disabled={isUpdating}>
           <Truck className="size-4" />
-          Mark as Ready for Pickup
+          {isUpdating ? "Updating..." : "Mark as Ready for Pickup"}
         </Button>
       ) : null}
     </article>
@@ -381,19 +367,10 @@ function shortOrderId(id: string) {
   return id.slice(0, 8).toUpperCase();
 }
 
-function timeElapsed(createdAt?: string) {
+function createdAtLabel(createdAt?: string) {
   if (!createdAt) {
-    return "0m";
+    return "--:--";
   }
 
-  const elapsedMs = Date.now() - new Date(createdAt).getTime();
-  const elapsedMinutes = Math.max(0, Math.floor(elapsedMs / 60000));
-
-  if (elapsedMinutes < 60) {
-    return `${elapsedMinutes}m`;
-  }
-
-  const hours = Math.floor(elapsedMinutes / 60);
-  const minutes = elapsedMinutes % 60;
-  return `${hours}h ${minutes}m`;
+  return createdAt.slice(11, 16);
 }
