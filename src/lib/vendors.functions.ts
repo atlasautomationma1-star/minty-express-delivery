@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import type { VendorEntity } from "@/lib/entities";
 import {
   formatMoroccoPhoneForPayload,
   isValidMoroccoPhone,
@@ -26,7 +27,7 @@ export const listVendors = createServerFn({ method: "GET" }).handler(async () =>
     throw new Error(`Failed to fetch vendors: ${error.message}`);
   }
 
-  return data.map((vendor) => ({
+  return data.map((vendor): VendorEntity => ({
     id: vendor.id,
     storeName: vendor.store_name,
     ownerName: vendor.owner_name,
@@ -72,5 +73,5 @@ export const createVendor = createServerFn({ method: "POST" })
       zone: inserted.assigned_zone,
       status: inserted.is_active ? "Active" : "Offline",
       createdAt: inserted.created_at,
-    };
+    } satisfies VendorEntity;
   });
