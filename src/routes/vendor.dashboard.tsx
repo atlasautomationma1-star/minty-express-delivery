@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -581,7 +581,7 @@ function StoreInventoryView({
   drafts: Record<string, { vendorPrice: string; isAvailable: boolean }>;
   isLoading: boolean;
   isSavingInventoryFor: string | null;
-  onDraftChange: React.Dispatch<React.SetStateAction<Record<string, { vendorPrice: string; isAvailable: boolean }>>>;
+  onDraftChange: Dispatch<SetStateAction<Record<string, { vendorPrice: string; isAvailable: boolean }>>>;
   onSave: (item: InventoryItem) => Promise<void>;
   onQuickToggle: (item: InventoryItem, checked: boolean) => Promise<void>;
 }) {
