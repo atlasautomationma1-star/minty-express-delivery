@@ -50,12 +50,13 @@ export const createCustomerOrder = createServerFn({ method: "POST" })
         .from("vendors")
         .select("id")
         .eq("is_active", true)
+        .eq("neighborhood_id", data.neighborhoodId)
         .order("created_at", { ascending: true })
         .limit(1)
         .single();
 
       if (vendorError || !vendor?.id) {
-        throw new Error("No available vendor found.");
+        throw new Error("No active vendor available in selected neighborhood.");
       }
 
       const { data: inserted, error } = await (supabaseAdmin as any)
