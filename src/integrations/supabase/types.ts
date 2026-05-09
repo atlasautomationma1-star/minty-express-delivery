@@ -34,18 +34,21 @@ export type Database = {
       }
       master_products: {
         Row: {
+          category: string
           created_at: string
           id: string
           measurement_unit: string
           product_name: string
         }
         Insert: {
+          category: string
           created_at?: string
           id?: string
           measurement_unit: string
           product_name: string
         }
         Update: {
+          category?: string
           created_at?: string
           id?: string
           measurement_unit?: string
