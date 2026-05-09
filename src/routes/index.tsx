@@ -150,7 +150,7 @@ function Index() {
   const cartLabel = useMemo(() => `${cartCount} item${cartCount === 1 ? "" : "s"}`, [cartCount]);
 
   return (
-    <Sheet open={isCartOpen} onOpenChange={setIsCartOpen}>
+    <>
       <main className="app-shell min-h-screen bg-background text-foreground">
         <header className="sticky top-0 z-50 border-b border-border/70 glass-panel">
           <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-3 px-4 sm:px-6">
@@ -317,84 +317,108 @@ function Index() {
         </section>
       </main>
 
-      <SheetContent side="right" className="flex h-full w-full flex-col p-0 sm:max-w-md">
-        <SheetHeader className="border-b border-border p-5">
-          <SheetTitle className="text-left text-xl">Your Cart</SheetTitle>
-          <SheetDescription className="text-left">{cartLabel} in your basket</SheetDescription>
-        </SheetHeader>
-
-        {cartItems.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-            <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
-              <ShoppingCart className="size-6" />
-            </div>
-            <p className="mt-5 text-lg font-semibold text-foreground">Your cart is empty</p>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Let&apos;s get some fresh groceries!
-            </p>
-            <Button variant="hero" className="mt-6 rounded-xl" onClick={() => setIsCartOpen(false)}>
-              Continue Shopping
-            </Button>
-          </div>
-        ) : (
-          <>
-            <div className="flex-1 space-y-3 overflow-y-auto p-4">
-              {cartItems.map((item) => (
-                <article
-                  key={item.id}
-                  className="surface-panel flex items-center gap-3 rounded-xl border border-border p-3"
-                >
-                  <img
-                    src={item.image}
-                    alt={item.alt}
-                    className="h-14 w-14 rounded-lg object-cover"
-                    width={112}
-                    height={112}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-foreground">{item.name}</p>
-                    <p className="text-sm font-medium text-primary">{item.price} MAD</p>
-                    <div className="mt-2 inline-flex items-center gap-2">
-                      <button
-                        aria-label={`Decrease quantity of ${item.name}`}
-                        onClick={() => decreaseQuantity(item.id)}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border text-foreground transition hover:bg-muted"
-                      >
-                        <Minus className="size-3.5" />
-                      </button>
-                      <span className="min-w-5 text-center text-sm font-semibold">{item.quantity}</span>
-                      <button
-                        aria-label={`Increase quantity of ${item.name}`}
-                        onClick={() => increaseQuantity(item.id)}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border text-foreground transition hover:bg-muted"
-                      >
-                        <Plus className="size-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                  <button
-                    aria-label={`Remove ${item.name}`}
-                    onClick={() => removeItem(item.id)}
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
-                  >
-                    <Trash2 className="size-4" />
-                  </button>
-                </article>
-              ))}
-            </div>
-
-            <div className="border-t border-border p-5">
-              <div className="mb-4 flex items-center justify-between">
-                <p className="text-sm font-medium text-muted-foreground">Total Price</p>
-                <p className="text-xl font-semibold text-foreground">{cartTotal} MAD</p>
+      {isCartOpen ? (
+        <div className="fixed inset-0 z-50">
+          <button
+            aria-label="Close cart"
+            onClick={() => setIsCartOpen(false)}
+            className="absolute inset-0 bg-black/40"
+          />
+          <aside className="absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-background shadow-2xl animate-in slide-in-from-right duration-300">
+            <div className="flex items-start justify-between border-b border-border p-5">
+              <div>
+                <h2 className="text-left text-xl font-semibold text-foreground">Your Cart</h2>
+                <p className="text-left text-sm text-muted-foreground">{cartLabel} in your basket</p>
               </div>
-              <Button variant="hero" size="lg" className="w-full rounded-xl">
-                Proceed to Checkout
-              </Button>
+              <button
+                aria-label="Close cart drawer"
+                onClick={() => setIsCartOpen(false)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted"
+              >
+                <X className="size-4" />
+              </button>
             </div>
-          </>
-        )}
-      </SheetContent>
-    </Sheet>
+
+            {cartItems.length === 0 ? (
+              <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
+                <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+                  <ShoppingCart className="size-6" />
+                </div>
+                <p className="mt-5 text-lg font-semibold text-foreground">Your cart is empty</p>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Let&apos;s get some fresh groceries!
+                </p>
+                <Button
+                  variant="hero"
+                  className="mt-6 rounded-xl"
+                  onClick={() => setIsCartOpen(false)}
+                >
+                  Continue Shopping
+                </Button>
+              </div>
+            ) : (
+              <>
+                <div className="flex-1 space-y-3 overflow-y-auto p-4">
+                  {cartItems.map((item) => (
+                    <article
+                      key={item.id}
+                      className="surface-panel flex items-center gap-3 rounded-xl border border-border p-3"
+                    >
+                      <img
+                        src={item.image}
+                        alt={item.alt}
+                        className="h-14 w-14 rounded-lg object-cover"
+                        width={112}
+                        height={112}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-foreground">{item.name}</p>
+                        <p className="text-sm font-medium text-primary">{item.price} MAD</p>
+                        <div className="mt-2 inline-flex items-center gap-2">
+                          <button
+                            aria-label={`Decrease quantity of ${item.name}`}
+                            onClick={() => decreaseQuantity(item.id)}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border text-foreground transition hover:bg-muted"
+                          >
+                            <Minus className="size-3.5" />
+                          </button>
+                          <span className="min-w-5 text-center text-sm font-semibold">
+                            {item.quantity}
+                          </span>
+                          <button
+                            aria-label={`Increase quantity of ${item.name}`}
+                            onClick={() => increaseQuantity(item.id)}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border text-foreground transition hover:bg-muted"
+                          >
+                            <Plus className="size-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                      <button
+                        aria-label={`Remove ${item.name}`}
+                        onClick={() => removeItem(item.id)}
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+                      >
+                        <Trash2 className="size-4" />
+                      </button>
+                    </article>
+                  ))}
+                </div>
+
+                <div className="border-t border-border p-5">
+                  <div className="mb-4 flex items-center justify-between">
+                    <p className="text-sm font-medium text-muted-foreground">Total Price</p>
+                    <p className="text-xl font-semibold text-foreground">{cartTotal} MAD</p>
+                  </div>
+                  <Button variant="hero" size="lg" className="w-full rounded-xl">
+                    Proceed to Checkout
+                  </Button>
+                </div>
+              </>
+            )}
+          </aside>
+        </div>
+      ) : null}
+    </>
   );
 }
