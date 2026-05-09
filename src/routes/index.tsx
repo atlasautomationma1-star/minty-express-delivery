@@ -4,13 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Bike,
-  Sandwich,
-  Leaf,
-  Milk,
   Search,
   ShoppingCart,
   UserCircle2,
-  Carrot,
   Plus,
   Minus,
   Trash2,
@@ -30,13 +26,10 @@ import {
   isValidMoroccoPhone,
   normalizeMoroccoPhoneInput,
 } from "@/lib/morocco-phone";
+import { getCustomerCatalogByNeighborhood } from "@/lib/catalog.functions";
 import { listServiceZones } from "@/lib/locations.functions";
 import { createCustomerOrder } from "@/lib/orders.functions";
 import heroImage from "@/assets/morocco-cyclist-hero.jpg";
-import khobzImage from "@/assets/product-khobz.jpg";
-import mintTeaImage from "@/assets/product-mint-tea.jpg";
-import vegetablesImage from "@/assets/product-vegetables.jpg";
-import dairyImage from "@/assets/product-dairy.jpg";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -64,45 +57,14 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-const categories = [
-  { name: "Bakery & Bread", icon: Sandwich },
-  { name: "Dairy", icon: Milk },
-  { name: "Fresh Mint & Tea", icon: Leaf },
-  { name: "Vegetables", icon: Carrot },
-];
-
-const products = [
-  {
-    id: "khobz",
-    name: "Khobz Artisan Bread",
-    price: 8,
-    image: khobzImage,
-    alt: "Fresh Moroccan khobz bread",
-  },
-  {
-    id: "mint-tea",
-    name: "Fresh Mint & Tea Pack",
-    price: 19,
-    image: mintTeaImage,
-    alt: "Fresh mint leaves with Moroccan tea",
-  },
-  {
-    id: "vegetables",
-    name: "Seasonal Vegetable Mix",
-    price: 24,
-    image: vegetablesImage,
-    alt: "Colorful selection of fresh vegetables",
-  },
-  {
-    id: "dairy",
-    name: "Daily Dairy Bundle",
-    price: 28,
-    image: dairyImage,
-    alt: "Milk and yogurt dairy essentials",
-  },
-];
-
-type Product = (typeof products)[number];
+type Product = {
+  id: string;
+  name: string;
+  price: number;
+  measurementUnit: "Kg" | "Liter" | "Piece" | "Pack";
+  image: string;
+  alt: string;
+};
 
 type CartItem = Product & {
   quantity: number;
