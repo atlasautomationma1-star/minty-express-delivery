@@ -12,6 +12,7 @@ const orderItemSchema = z.object({
 const createCustomerOrderInputSchema = z.object({
   customerName: z.string().trim().min(1).max(120),
   customerPhone: z.string().trim().regex(/^\+212[0-9]{9}$/),
+  neighborhoodId: z.string().uuid(),
   deliveryNotes: z.string().max(600),
   totalPrice: z.number().min(0),
   itemCount: z.number().int().min(1),
@@ -49,12 +50,13 @@ export const createCustomerOrder = createServerFn({ method: "POST" })
         .from("vendors")
         .select("id")
         .eq("is_active", true)
+        .eq("neighborhood_id", data.neighborhoodId)
         .order("created_at", { ascending: true })
         .limit(1)
         .single();
 
       if (vendorError || !vendor?.id) {
-        throw new Error("No available vendor found.");
+        throw new Error("No active vendor available in selected neighborhood.");
       }
 
       const { data: inserted, error } = await (supabaseAdmin as any)
@@ -63,6 +65,7 @@ export const createCustomerOrder = createServerFn({ method: "POST" })
           vendor_id: vendor.id,
           customer_name: data.customerName,
           customer_phone: data.customerPhone,
+          neighborhood_id: data.neighborhoodId,
           delivery_notes: data.deliveryNotes,
           status: "new",
           total_price: data.totalPrice,

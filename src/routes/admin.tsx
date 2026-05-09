@@ -1,4 +1,4 @@
-import { useMemo, useState, type ComponentType } from "react";
+import { useMemo, useState, type ComponentType, type Dispatch, type SetStateAction } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -60,14 +60,21 @@ import {
   isValidMoroccoPhone,
   normalizeMoroccoPhoneInput,
 } from "@/lib/morocco-phone";
+import {
+  createCommune,
+  createNeighborhood,
+  listServiceZones,
+  type ServiceZoneTree,
+} from "@/lib/locations.functions";
 import { createVendor, listVendors } from "@/lib/vendors.functions";
 
-type AdminTab = "overview" | "orders" | "vendors" | "catalog" | "settings";
+type AdminTab = "overview" | "orders" | "vendors" | "service-zones" | "catalog" | "settings";
 
 const navItems: Array<{ label: string; tab: AdminTab; icon: ComponentType<{ className?: string }> }> = [
   { label: "Overview", tab: "overview", icon: LayoutDashboard },
   { label: "Orders", tab: "orders", icon: PackageCheck },
   { label: "Vendors", tab: "vendors", icon: Store },
+  { label: "Service Zones", tab: "service-zones", icon: MapPin },
   { label: "Global Catalog", tab: "catalog", icon: Boxes },
   { label: "Settings", tab: "settings", icon: Settings },
 ];
@@ -79,7 +86,7 @@ const initialMasterProducts: MasterProductEntity[] = [];
 export const Route = createFileRoute("/admin")({
   validateSearch: (search: Record<string, unknown>) => {
     const tab = typeof search.tab === "string" ? search.tab : "overview";
-    if (["overview", "orders", "vendors", "catalog", "settings"].includes(tab)) {
+    if (["overview", "orders", "vendors", "service-zones", "catalog", "settings"].includes(tab)) {
       return { tab: tab as AdminTab };
     }
     return { tab: "overview" as AdminTab };
@@ -101,12 +108,20 @@ function AdminPage() {
   const { tab } = Route.useSearch();
   const fetchVendors = useServerFn(listVendors);
   const saveVendorToDatabase = useServerFn(createVendor);
+  const fetchServiceZones = useServerFn(listServiceZones);
+  const saveCommune = useServerFn(createCommune);
+  const saveNeighborhood = useServerFn(createNeighborhood);
   const vendorsQuery = useQuery({
     queryKey: ["admin", "vendors"],
     queryFn: () => fetchVendors(),
   });
+  const serviceZonesQuery = useQuery({
+    queryKey: ["admin", "service-zones"],
+    queryFn: () => fetchServiceZones(),
+  });
 
   const vendors = vendorsQuery.data ?? initialVendors;
+  const serviceZones = serviceZonesQuery.data ?? [];
 
   const [masterProducts, setMasterProducts] = useState<MasterProductEntity[]>(initialMasterProducts);
   const [isVendorPanelOpen, setIsVendorPanelOpen] = useState(false);
@@ -116,8 +131,14 @@ function AdminPage() {
     storeName: "",
     ownerName: "",
     phoneNumber: "",
-    zone: "",
+    communeId: "",
+    neighborhoodId: "",
     isActive: true,
+  });
+  const [serviceZoneForm, setServiceZoneForm] = useState({
+    communeName: "",
+    neighborhoodCommuneId: "",
+    neighborhoodName: "",
   });
 
   const [productForm, setProductForm] = useState({
@@ -136,10 +157,20 @@ function AdminPage() {
     [],
   );
 
+  const communeOptions = serviceZones;
+  const neighborhoodOptions =
+    communeOptions.find((commune) => commune.id === vendorForm.communeId)?.neighborhoods ?? [];
+
   const saveVendor = async () => {
     const normalizedPhone = normalizeMoroccoPhoneInput(vendorForm.phoneNumber);
 
-    if (!vendorForm.storeName || !vendorForm.ownerName || !vendorForm.zone || !isValidMoroccoPhone(normalizedPhone)) {
+    if (
+      !vendorForm.storeName ||
+      !vendorForm.ownerName ||
+      !vendorForm.communeId ||
+      !vendorForm.neighborhoodId ||
+      !isValidMoroccoPhone(normalizedPhone)
+    ) {
       toast.error("Please complete all vendor fields.");
       return;
     }
@@ -150,18 +181,64 @@ function AdminPage() {
           storeName: vendorForm.storeName.trim(),
           ownerName: vendorForm.ownerName.trim(),
           phoneNumber: formatMoroccoPhoneForPayload(normalizedPhone),
-          zone: vendorForm.zone.trim(),
+          neighborhoodId: vendorForm.neighborhoodId,
           isActive: vendorForm.isActive,
         },
       });
 
       await vendorsQuery.refetch();
-      setVendorForm({ storeName: "", ownerName: "", phoneNumber: "", zone: "", isActive: true });
+      setVendorForm({
+        storeName: "",
+        ownerName: "",
+        phoneNumber: "",
+        communeId: "",
+        neighborhoodId: "",
+        isActive: true,
+      });
       setIsVendorPanelOpen(false);
       toast.success("Vendor saved successfully.");
     } catch (error) {
       console.error("Failed to save vendor:", error);
       toast.error("Failed to save vendor. Check console for details.");
+    }
+  };
+
+  const saveCommuneHandler = async () => {
+    if (!serviceZoneForm.communeName.trim()) {
+      toast.error("Please enter a commune name.");
+      return;
+    }
+
+    try {
+      await saveCommune({ data: { name: serviceZoneForm.communeName.trim() } });
+      await serviceZonesQuery.refetch();
+      setServiceZoneForm((current) => ({ ...current, communeName: "" }));
+      toast.success("Commune created successfully.");
+    } catch (error) {
+      console.error("Failed to create commune:", error);
+      toast.error("Failed to create commune.");
+    }
+  };
+
+  const saveNeighborhoodHandler = async () => {
+    if (!serviceZoneForm.neighborhoodCommuneId || !serviceZoneForm.neighborhoodName.trim()) {
+      toast.error("Please select a commune and enter a neighborhood name.");
+      return;
+    }
+
+    try {
+      await saveNeighborhood({
+        data: {
+          communeId: serviceZoneForm.neighborhoodCommuneId,
+          name: serviceZoneForm.neighborhoodName.trim(),
+        },
+      });
+      await serviceZonesQuery.refetch();
+      setServiceZoneForm((current) => ({ ...current, neighborhoodName: "" }));
+      toast.success("Neighborhood created successfully.");
+    } catch (error) {
+      console.error("Failed to create neighborhood:", error);
+      toast.error("Failed to create neighborhood.");
     }
   };
 
@@ -214,6 +291,16 @@ function AdminPage() {
                   vendors={vendors}
                   isLoading={vendorsQuery.isLoading}
                   onAddVendor={() => setIsVendorPanelOpen(true)}
+                />
+              ) : null}
+              {tab === "service-zones" ? (
+                <ServiceZonesSection
+                  zones={serviceZones}
+                  isLoading={serviceZonesQuery.isLoading}
+                  form={serviceZoneForm}
+                  onFormChange={setServiceZoneForm}
+                  onSaveCommune={saveCommuneHandler}
+                  onSaveNeighborhood={saveNeighborhoodHandler}
                 />
               ) : null}
               {tab === "catalog" ? <CatalogSection products={masterProducts} onAddProduct={() => setIsProductModalOpen(true)} /> : null}
@@ -282,16 +369,53 @@ function AdminPage() {
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="zone" className="text-sm font-medium text-foreground">
-                Assigned Zone / Neighborhood
+              <label htmlFor="vendor-commune" className="text-sm font-medium text-foreground">
+                Jamaa Tourabiya
               </label>
-              <input
-                id="zone"
-                value={vendorForm.zone}
-                onChange={(event) => setVendorForm((current) => ({ ...current, zone: event.target.value }))}
-                placeholder="e.g. Casablanca - Ain Diab"
+              <select
+                id="vendor-commune"
+                value={vendorForm.communeId}
+                onChange={(event) =>
+                  setVendorForm((current) => ({
+                    ...current,
+                    communeId: event.target.value,
+                    neighborhoodId: "",
+                  }))
+                }
                 className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
-              />
+              >
+                <option value="">Select commune</option>
+                {communeOptions.map((commune) => (
+                  <option key={commune.id} value={commune.id}>
+                    {commune.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-2">
+              <label htmlFor="vendor-neighborhood" className="text-sm font-medium text-foreground">
+                Hay / Douar
+              </label>
+              <select
+                id="vendor-neighborhood"
+                value={vendorForm.neighborhoodId}
+                onChange={(event) =>
+                  setVendorForm((current) => ({
+                    ...current,
+                    neighborhoodId: event.target.value,
+                  }))
+                }
+                disabled={!vendorForm.communeId}
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition disabled:cursor-not-allowed disabled:opacity-60 focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+              >
+                <option value="">Select neighborhood</option>
+                {neighborhoodOptions.map((neighborhood) => (
+                  <option key={neighborhood.id} value={neighborhood.id}>
+                    {neighborhood.name}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="flex items-center justify-between rounded-md border border-border bg-muted/40 p-3">
@@ -569,6 +693,126 @@ function VendorsSection({
             )}
           </tbody>
         </table>
+      </div>
+    </section>
+  );
+}
+
+function ServiceZonesSection({
+  zones,
+  isLoading,
+  form,
+  onFormChange,
+  onSaveCommune,
+  onSaveNeighborhood,
+}: {
+  zones: ServiceZoneTree;
+  isLoading: boolean;
+  form: {
+    communeName: string;
+    neighborhoodCommuneId: string;
+    neighborhoodName: string;
+  };
+  onFormChange: Dispatch<
+    SetStateAction<{
+      communeName: string;
+      neighborhoodCommuneId: string;
+      neighborhoodName: string;
+    }>
+  >;
+  onSaveCommune: () => void;
+  onSaveNeighborhood: () => void;
+}) {
+  return (
+    <section className="space-y-4 rounded-lg border border-border bg-card p-4 shadow-sm md:p-5">
+      <div>
+        <h2 className="text-base font-semibold text-foreground">Service Zones</h2>
+        <p className="text-sm text-muted-foreground">Define communes and neighborhoods for strict routing.</p>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="space-y-2 rounded-md border border-border bg-background p-3">
+          <label htmlFor="new-commune" className="text-sm font-medium text-foreground">
+            New Jamaa Tourabiya
+          </label>
+          <input
+            id="new-commune"
+            value={form.communeName}
+            onChange={(event) => onFormChange((current) => ({ ...current, communeName: event.target.value }))}
+            placeholder="e.g. Sidi Bernoussi"
+            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+          />
+          <Button variant="hero" className="w-full rounded-md" onClick={onSaveCommune}>
+            Add Commune
+          </Button>
+        </div>
+
+        <div className="space-y-2 rounded-md border border-border bg-background p-3">
+          <label htmlFor="neighborhood-commune" className="text-sm font-medium text-foreground">
+            Commune for New Hay / Douar
+          </label>
+          <select
+            id="neighborhood-commune"
+            value={form.neighborhoodCommuneId}
+            onChange={(event) =>
+              onFormChange((current) => ({
+                ...current,
+                neighborhoodCommuneId: event.target.value,
+              }))
+            }
+            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+          >
+            <option value="">Select commune</option>
+            {zones.map((zone) => (
+              <option key={zone.id} value={zone.id}>
+                {zone.name}
+              </option>
+            ))}
+          </select>
+          <input
+            id="new-neighborhood"
+            value={form.neighborhoodName}
+            onChange={(event) => onFormChange((current) => ({ ...current, neighborhoodName: event.target.value }))}
+            placeholder="e.g. Hay El Farah"
+            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+          />
+          <Button variant="hero" className="w-full rounded-md" onClick={onSaveNeighborhood}>
+            Add Neighborhood / Douar
+          </Button>
+        </div>
+      </div>
+
+      <div className="rounded-md border border-border">
+        <div className="border-b border-border bg-muted/40 px-4 py-2 text-sm font-medium text-foreground">
+          Configured Zones
+        </div>
+        {isLoading ? (
+          <p className="p-4 text-sm text-muted-foreground">Loading service zones...</p>
+        ) : zones.length === 0 ? (
+          <p className="p-4 text-sm text-muted-foreground">No service zones yet.</p>
+        ) : (
+          <div className="space-y-3 p-4">
+            {zones.map((zone) => (
+              <div key={zone.id} className="rounded-md border border-border bg-background p-3">
+                <p className="text-sm font-semibold text-foreground">{zone.name}</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {zone.neighborhoods.length === 0 ? (
+                    <span className="text-xs text-muted-foreground">No neighborhoods yet</span>
+                  ) : (
+                    zone.neighborhoods.map((neighborhood) => (
+                      <span
+                        key={neighborhood.id}
+                        className="rounded-full border border-border bg-muted/50 px-2 py-1 text-xs text-foreground"
+                      >
+                        {neighborhood.name}
+                      </span>
+                    ))
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );

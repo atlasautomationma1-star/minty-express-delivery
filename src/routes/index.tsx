@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Bike,
@@ -29,6 +30,7 @@ import {
   isValidMoroccoPhone,
   normalizeMoroccoPhoneInput,
 } from "@/lib/morocco-phone";
+import { listServiceZones } from "@/lib/locations.functions";
 import { createCustomerOrder } from "@/lib/orders.functions";
 import heroImage from "@/assets/morocco-cyclist-hero.jpg";
 import khobzImage from "@/assets/product-khobz.jpg";
@@ -107,6 +109,7 @@ type CartItem = Product & {
 };
 
 type CheckoutStep = "details" | "success";
+const LOCATION_STORAGE_KEY = "bzaf.selectedNeighborhood";
 
 function Index() {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
@@ -117,9 +120,71 @@ function Index() {
   const [fullName, setFullName] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [deliveryNotes, setDeliveryNotes] = useState("");
+  const [selectedCommuneId, setSelectedCommuneId] = useState("");
+  const [selectedNeighborhoodId, setSelectedNeighborhoodId] = useState("");
+  const [isLocationModalOpen, setIsLocationModalOpen] = useState(true);
   const submitOrder = useServerFn(createCustomerOrder);
+  const fetchServiceZones = useServerFn(listServiceZones);
+  const serviceZonesQuery = useQuery({
+    queryKey: ["customer", "service-zones"],
+    queryFn: () => fetchServiceZones(),
+  });
+
+  const serviceZones = serviceZonesQuery.data ?? [];
+  const neighborhoodOptions =
+    serviceZones.find((zone) => zone.id === selectedCommuneId)?.neighborhoods ?? [];
+
+  const selectedLocationLabel = useMemo(() => {
+    if (!selectedCommuneId || !selectedNeighborhoodId) {
+      return "Select delivery location";
+    }
+
+    const commune = serviceZones.find((zone) => zone.id === selectedCommuneId);
+    const neighborhood = commune?.neighborhoods.find((zone) => zone.id === selectedNeighborhoodId);
+
+    if (!commune || !neighborhood) {
+      return "Select delivery location";
+    }
+
+    return `${commune.name} / ${neighborhood.name}`;
+  }, [selectedCommuneId, selectedNeighborhoodId, serviceZones]);
+
+  useEffect(() => {
+    if (serviceZones.length === 0) {
+      return;
+    }
+
+    const persisted = localStorage.getItem(LOCATION_STORAGE_KEY);
+    if (!persisted) {
+      setIsLocationModalOpen(true);
+      return;
+    }
+
+    try {
+      const parsed = JSON.parse(persisted) as { communeId?: string; neighborhoodId?: string };
+      const commune = serviceZones.find((zone) => zone.id === parsed.communeId);
+      const neighborhood = commune?.neighborhoods.find((zone) => zone.id === parsed.neighborhoodId);
+
+      if (commune && neighborhood) {
+        setSelectedCommuneId(commune.id);
+        setSelectedNeighborhoodId(neighborhood.id);
+        setIsLocationModalOpen(false);
+        return;
+      }
+    } catch {
+      // no-op; invalid persisted payload will be replaced by fresh selection
+    }
+
+    setIsLocationModalOpen(true);
+  }, [serviceZones]);
 
   const addToCart = (product: Product) => {
+    if (!selectedNeighborhoodId) {
+      setIsLocationModalOpen(true);
+      toast.error("Select your delivery location first.");
+      return;
+    }
+
     setCartItems((currentItems) => {
       const existingItem = currentItems.find((item) => item.id === product.id);
 
@@ -159,6 +224,12 @@ function Index() {
   };
 
   const openCheckout = () => {
+    if (!selectedNeighborhoodId) {
+      setIsLocationModalOpen(true);
+      toast.error("Select your delivery location first.");
+      return;
+    }
+
     setIsCartOpen(false);
     setCheckoutStep("details");
     setIsCheckoutOpen(true);
@@ -177,6 +248,12 @@ function Index() {
       return;
     }
 
+    if (!selectedNeighborhoodId) {
+      setIsLocationModalOpen(true);
+      toast.error("Select your delivery location first.");
+      return;
+    }
+
     try {
       setIsSubmittingOrder(true);
 
@@ -184,6 +261,7 @@ function Index() {
         data: {
           customerName: fullName.trim(),
           customerPhone: formatMoroccoPhoneForPayload(normalizedPhone),
+          neighborhoodId: selectedNeighborhoodId,
           deliveryNotes: deliveryNotes.trim(),
           totalPrice: cartTotal,
           itemCount: cartCount,
@@ -230,7 +308,25 @@ function Index() {
     !isSubmittingOrder &&
     cartItems.length > 0 &&
     fullName.trim().length > 0 &&
-    isValidMoroccoPhone(phoneNumber);
+    isValidMoroccoPhone(phoneNumber) &&
+    !!selectedNeighborhoodId;
+
+  const saveLocationSelection = () => {
+    if (!selectedCommuneId || !selectedNeighborhoodId) {
+      toast.error("Please select both commune and neighborhood.");
+      return;
+    }
+
+    localStorage.setItem(
+      LOCATION_STORAGE_KEY,
+      JSON.stringify({
+        communeId: selectedCommuneId,
+        neighborhoodId: selectedNeighborhoodId,
+      }),
+    );
+    setIsLocationModalOpen(false);
+    toast.success("Delivery location saved.");
+  };
 
   return (
     <>
@@ -245,6 +341,15 @@ function Index() {
                 Bzaf Fresh
               </span>
             </a>
+
+            <button
+              type="button"
+              onClick={() => setIsLocationModalOpen(true)}
+              className="ml-1 hidden items-center gap-1 rounded-xl border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-muted sm:inline-flex"
+            >
+              <MapPin className="size-3.5 text-primary" />
+              {selectedLocationLabel}
+            </button>
 
             <div className="relative ml-auto hidden min-w-0 max-w-md flex-1 sm:block">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -567,32 +672,16 @@ function Index() {
                     </div>
                     <div className="space-y-2">
                       <label className="text-xs font-medium text-muted-foreground" htmlFor="deliveryNotes">
-                        Detailed Delivery Address or Instructions
+                        Delivery Instructions (Optional)
                       </label>
                       <textarea
                         id="deliveryNotes"
                         value={deliveryNotes}
                         onChange={(event) => setDeliveryNotes(event.target.value)}
-                        placeholder="Building, floor, landmark, and any instructions for the cyclist"
+                        placeholder="Example: call before arrival, leave at door, or gate code"
                         className="min-h-24 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
                       />
                     </div>
-                  </section>
-
-                  <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
-                    <h3 className="text-sm font-semibold text-foreground">Location Pin</h3>
-                    <div className="flex items-center justify-center rounded-xl border border-dashed border-border bg-muted/40 p-6 text-center">
-                      <div className="space-y-2">
-                        <span className="mx-auto inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary/15 text-primary">
-                          <MapPin className="size-5" />
-                        </span>
-                        <p className="text-sm text-muted-foreground">Map preview placeholder</p>
-                      </div>
-                    </div>
-                    <Button variant="soft" className="w-full rounded-xl">
-                      <MapPin className="size-4" />
-                      Pin your exact location on Map
-                    </Button>
                   </section>
 
                   <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
@@ -658,6 +747,73 @@ function Index() {
                 </div>
               </>
             )}
+          </section>
+        </div>
+      ) : null}
+
+      {isLocationModalOpen ? (
+        <div className="fixed inset-0 z-[90]">
+          <div className="absolute inset-0 bg-black/50" />
+          <section className="absolute inset-0 flex items-center justify-center px-4">
+            <div className="w-full max-w-md rounded-2xl border border-border bg-background p-5 shadow-2xl">
+              <h2 className="text-lg font-semibold text-foreground">Select Your Delivery Location</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Choose your Jamaa Tourabiya and Hay / Douar before placing orders.
+              </p>
+
+              <div className="mt-4 space-y-3">
+                <div className="space-y-2">
+                  <label htmlFor="location-commune" className="text-xs font-medium text-muted-foreground">
+                    Jamaa Tourabiya
+                  </label>
+                  <select
+                    id="location-commune"
+                    value={selectedCommuneId}
+                    onChange={(event) => {
+                      setSelectedCommuneId(event.target.value);
+                      setSelectedNeighborhoodId("");
+                    }}
+                    className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+                  >
+                    <option value="">Select commune</option>
+                    {serviceZones.map((commune) => (
+                      <option key={commune.id} value={commune.id}>
+                        {commune.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-2">
+                  <label htmlFor="location-neighborhood" className="text-xs font-medium text-muted-foreground">
+                    Hay / Douar
+                  </label>
+                  <select
+                    id="location-neighborhood"
+                    value={selectedNeighborhoodId}
+                    onChange={(event) => setSelectedNeighborhoodId(event.target.value)}
+                    disabled={!selectedCommuneId}
+                    className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none transition disabled:cursor-not-allowed disabled:opacity-60 focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+                  >
+                    <option value="">Select neighborhood</option>
+                    {neighborhoodOptions.map((neighborhood) => (
+                      <option key={neighborhood.id} value={neighborhood.id}>
+                        {neighborhood.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <Button
+                variant="hero"
+                className="mt-5 w-full rounded-xl"
+                onClick={saveLocationSelection}
+                disabled={!selectedCommuneId || !selectedNeighborhoodId || serviceZonesQuery.isLoading}
+              >
+                Confirm Location
+              </Button>
+            </div>
           </section>
         </div>
       ) : null}

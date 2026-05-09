@@ -1,0 +1,1 @@
+alter table public.vendors drop column if exists assigned_zone;

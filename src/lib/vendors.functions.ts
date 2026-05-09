@@ -13,6 +13,7 @@ export interface AdminVendorRecord {
   storeName: string;
   ownerName: string;
   phoneNumber: string;
+  neighborhoodId: string | null;
   zone: string;
   status: "Active" | "Offline";
   createdAt?: string;
@@ -23,38 +24,69 @@ interface VendorRow {
   store_name: string;
   owner_name: string;
   phone_number: string;
-  assigned_zone: string;
+  neighborhood_id: string | null;
   is_active: boolean;
   created_at: string | null;
+}
+
+interface NeighborhoodRow {
+  id: string;
+  name: string;
+  commune_id: string;
+}
+
+interface CommuneRow {
+  id: string;
+  name: string;
 }
 
 const createVendorInputSchema = z.object({
   storeName: z.string().trim().min(1).max(120),
   ownerName: z.string().trim().min(1).max(120),
   phoneNumber: z.string().trim().min(1).max(20),
-  zone: z.string().trim().min(1).max(120),
+  neighborhoodId: z.string().uuid(),
   isActive: z.boolean(),
 });
 
 export const listVendors = createServerFn({ method: "GET" }).handler(async () => {
-  const { data, error } = await (supabaseAdmin as any)
-    .from("vendors")
-    .select("id, store_name, owner_name, phone_number, assigned_zone, is_active, created_at")
-    .order("created_at", { ascending: false });
+  const [{ data: vendors, error: vendorsError }, { data: neighborhoods, error: neighborhoodsError }, { data: communes, error: communesError }] =
+    await Promise.all([
+      (supabaseAdmin as any)
+        .from("vendors")
+        .select("id, store_name, owner_name, phone_number, neighborhood_id, is_active, created_at")
+        .order("created_at", { ascending: false }),
+      (supabaseAdmin as any).from("neighborhoods").select("id, name, commune_id"),
+      (supabaseAdmin as any).from("communes").select("id, name"),
+    ]);
 
-  if (error) {
-    throw new Error(`Failed to fetch vendors: ${error.message}`);
+  if (vendorsError) {
+    throw new Error(`Failed to fetch vendors: ${vendorsError.message}`);
+  }
+  if (neighborhoodsError) {
+    throw new Error(`Failed to fetch neighborhoods: ${neighborhoodsError.message}`);
+  }
+  if (communesError) {
+    throw new Error(`Failed to fetch communes: ${communesError.message}`);
   }
 
-  return ((data ?? []) as VendorRow[]).map((vendor): AdminVendorRecord => ({
-    id: vendor.id,
-    storeName: vendor.store_name,
-    ownerName: vendor.owner_name,
-    phoneNumber: vendor.phone_number,
-    zone: vendor.assigned_zone,
-    status: vendor.is_active ? "Active" : "Offline",
-    createdAt: vendor.created_at ?? undefined,
-  }));
+  const communeMap = new Map(((communes ?? []) as CommuneRow[]).map((c) => [c.id, c.name]));
+  const neighborhoodMap = new Map(((neighborhoods ?? []) as NeighborhoodRow[]).map((n) => [n.id, n]));
+
+  return ((vendors ?? []) as VendorRow[]).map((vendor): AdminVendorRecord => {
+    const neighborhood = vendor.neighborhood_id ? neighborhoodMap.get(vendor.neighborhood_id) : undefined;
+    const communeName = neighborhood ? communeMap.get(neighborhood.commune_id) : undefined;
+
+    return {
+      id: vendor.id,
+      storeName: vendor.store_name,
+      ownerName: vendor.owner_name,
+      phoneNumber: vendor.phone_number,
+      neighborhoodId: vendor.neighborhood_id,
+      zone: communeName && neighborhood ? `${communeName} / ${neighborhood.name}` : "Unassigned",
+      status: vendor.is_active ? "Active" : "Offline",
+      createdAt: vendor.created_at ?? undefined,
+    };
+  });
 });
 
 export const createVendor = createServerFn({ method: "POST" })
@@ -75,10 +107,10 @@ export const createVendor = createServerFn({ method: "POST" })
           store_name: data.storeName,
           owner_name: data.ownerName,
           phone_number: payloadPhoneNumber,
-          assigned_zone: data.zone,
+          neighborhood_id: data.neighborhoodId,
           is_active: data.isActive,
         })
-        .select("id, store_name, owner_name, phone_number, assigned_zone, is_active, created_at")
+        .select("id, store_name, owner_name, phone_number, neighborhood_id, is_active, created_at")
         .single();
 
       if (error) {
@@ -86,13 +118,28 @@ export const createVendor = createServerFn({ method: "POST" })
       }
 
       const row = inserted as VendorRow;
+      const { data: neighborhood } = await (supabaseAdmin as any)
+        .from("neighborhoods")
+        .select("id, name, commune_id")
+        .eq("id", row.neighborhood_id)
+        .single();
+
+      const { data: commune } = await (supabaseAdmin as any)
+        .from("communes")
+        .select("name")
+        .eq("id", (neighborhood as NeighborhoodRow | null)?.commune_id)
+        .single();
 
       return {
         id: row.id,
         storeName: row.store_name,
         ownerName: row.owner_name,
         phoneNumber: row.phone_number,
-        zone: row.assigned_zone,
+        neighborhoodId: row.neighborhood_id,
+        zone:
+          (commune as { name?: string } | null)?.name && (neighborhood as NeighborhoodRow | null)?.name
+            ? `${(commune as { name: string }).name} / ${(neighborhood as NeighborhoodRow).name}`
+            : "Unassigned",
         status: row.is_active ? "Active" : "Offline",
         createdAt: row.created_at ?? undefined,
       } satisfies AdminVendorRecord;
