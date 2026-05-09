@@ -8,6 +8,16 @@ import {
   normalizeMoroccoPhoneInput,
 } from "@/lib/morocco-phone";
 
+export interface AdminVendorRecord {
+  id: string;
+  storeName: string;
+  ownerName: string;
+  phoneNumber: string;
+  zone: string;
+  status: "Active" | "Offline";
+  createdAt: string | null;
+}
+
 const createVendorInputSchema = z.object({
   storeName: z.string().trim().min(1).max(120),
   ownerName: z.string().trim().min(1).max(120),
@@ -26,7 +36,7 @@ export const listVendors = createServerFn({ method: "GET" }).handler(async () =>
     throw new Error(`Failed to fetch vendors: ${error.message}`);
   }
 
-  return data.map((vendor) => ({
+  return data.map((vendor): AdminVendorRecord => ({
     id: vendor.id,
     storeName: vendor.store_name,
     ownerName: vendor.owner_name,
@@ -72,5 +82,5 @@ export const createVendor = createServerFn({ method: "POST" })
       zone: inserted.assigned_zone,
       status: inserted.is_active ? "Active" : "Offline",
       createdAt: inserted.created_at,
-    };
+    } satisfies AdminVendorRecord;
   });
