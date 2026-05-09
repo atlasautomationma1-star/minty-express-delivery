@@ -15,7 +15,7 @@ export interface AdminVendorRecord {
   phoneNumber: string;
   zone: string;
   status: "Active" | "Offline";
-  createdAt: string | null;
+  createdAt?: string;
 }
 
 const createVendorInputSchema = z.object({
@@ -43,7 +43,7 @@ export const listVendors = createServerFn({ method: "GET" }).handler(async () =>
     phoneNumber: vendor.phone_number,
     zone: vendor.assigned_zone,
     status: vendor.is_active ? "Active" : "Offline",
-    createdAt: vendor.created_at,
+    createdAt: vendor.created_at ?? undefined,
   }));
 });
 
@@ -81,6 +81,6 @@ export const createVendor = createServerFn({ method: "POST" })
       phoneNumber: inserted.phone_number,
       zone: inserted.assigned_zone,
       status: inserted.is_active ? "Active" : "Offline",
-      createdAt: inserted.created_at,
+      createdAt: inserted.created_at ?? undefined,
     } satisfies AdminVendorRecord;
   });
