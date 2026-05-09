@@ -413,20 +413,18 @@ function Index() {
             <span className="text-xs font-medium text-muted-foreground">Essentials first</span>
           </div>
           <div className="category-scroll flex gap-3 overflow-x-auto pb-1">
-            {categories.map((category) => {
-              const Icon = category.icon;
-              return (
-                <button
-                  key={category.name}
-                  className="surface-panel inline-flex min-w-max items-center gap-2 rounded-xl border border-border px-4 py-3 text-sm font-medium text-surface-foreground transition hover:-translate-y-0.5 hover:border-primary/30 hover:text-foreground"
+            {categories.length === 0 ? (
+              <span className="text-sm text-muted-foreground">No categories available in your area yet.</span>
+            ) : (
+              categories.map((category) => (
+                <span
+                  key={category}
+                  className="surface-panel inline-flex min-w-max items-center gap-2 rounded-xl border border-border px-4 py-3 text-sm font-medium text-surface-foreground"
                 >
-                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-primary/12 text-primary">
-                    <Icon className="size-4" />
-                  </span>
-                  {category.name}
-                </button>
-              );
-            })}
+                  {category}
+                </span>
+              ))
+            )}
           </div>
         </section>
 
@@ -457,7 +455,9 @@ function Index() {
                     <h3 className="line-clamp-2 text-sm font-semibold tracking-tight sm:text-base">
                       {product.name}
                     </h3>
-                    <p className="mt-1 text-sm font-semibold text-primary">{product.price} MAD</p>
+                    <p className="mt-1 text-sm font-semibold text-primary">
+                      {product.price} MAD / {product.measurementUnit}
+                    </p>
                   </div>
                   <Button
                     variant="soft"
