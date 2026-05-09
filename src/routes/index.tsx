@@ -87,9 +87,15 @@ function Index() {
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(true);
   const submitOrder = useServerFn(createCustomerOrder);
   const fetchServiceZones = useServerFn(listServiceZones);
+  const fetchCatalogByNeighborhood = useServerFn(getCustomerCatalogByNeighborhood);
   const serviceZonesQuery = useQuery({
     queryKey: ["customer", "service-zones"],
     queryFn: () => fetchServiceZones(),
+  });
+  const catalogQuery = useQuery({
+    queryKey: ["customer", "catalog", selectedNeighborhoodId],
+    queryFn: () => fetchCatalogByNeighborhood({ data: { neighborhoodId: selectedNeighborhoodId } }),
+    enabled: !!selectedNeighborhoodId,
   });
 
   const serviceZones = serviceZonesQuery.data ?? [];
@@ -110,6 +116,23 @@ function Index() {
 
     return `${commune.name} / ${neighborhood.name}`;
   }, [selectedCommuneId, selectedNeighborhoodId, serviceZones]);
+
+  const categories = useMemo(() => {
+    const units = Array.from(new Set((catalogQuery.data?.items ?? []).map((item) => item.measurementUnit)));
+    return units;
+  }, [catalogQuery.data]);
+
+  const products = useMemo<Product[]>(() => {
+    const rows = catalogQuery.data?.items ?? [];
+    return rows.map((item) => ({
+      id: item.id,
+      name: item.name,
+      price: item.vendorPrice,
+      measurementUnit: item.measurementUnit,
+      image: heroImage,
+      alt: `${item.name} product image`,
+    }));
+  }, [catalogQuery.data]);
 
   useEffect(() => {
     if (serviceZones.length === 0) {
