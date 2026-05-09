@@ -403,7 +403,7 @@ function AdminSidebar({ activeTab }: { activeTab: AdminTab }) {
                   <SidebarMenuButton asChild isActive={activeTab === item.tab} tooltip={item.label}>
                     <Link
                       to="/admin"
-                      search={(previous) => ({ ...previous, tab: item.tab })}
+                      search={{ tab: item.tab }}
                       className="flex items-center gap-2 rounded-md hover:bg-sidebar-accent/70"
                     >
                       <item.icon className="size-4" />
@@ -593,7 +593,7 @@ function SettingsPlaceholder() {
       </p>
       <Link
         to="/admin"
-        search={(previous) => ({ ...previous, tab: "overview" })}
+        search={{ tab: "overview" }}
         className="mt-4 inline-flex items-center gap-1 text-sm text-primary"
       >
         Back to Overview <ChevronRight className="size-4" />
