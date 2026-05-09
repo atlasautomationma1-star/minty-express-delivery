@@ -434,8 +434,8 @@ function Index() {
                     <p className="text-sm font-medium text-muted-foreground">Total Price</p>
                     <p className="text-xl font-semibold text-foreground">{cartTotal} MAD</p>
                   </div>
-                  <Button variant="hero" size="lg" className="w-full rounded-xl">
-                    <span onClick={openCheckout}>Proceed to Checkout</span>
+                  <Button variant="hero" size="lg" className="w-full rounded-xl" onClick={openCheckout}>
+                    Proceed to Checkout
                   </Button>
                 </div>
               </>
