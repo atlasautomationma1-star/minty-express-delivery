@@ -24,6 +24,13 @@ const updateOrderStatusInputSchema = z.object({
   nextStatus: z.enum(["preparing", "ready"]),
 });
 
+const upsertCustomerProfileInputSchema = z.object({
+  phoneNumber: z.string().trim().regex(/^\+212[0-9]{9}$/),
+  fullName: z.string().trim().min(1).max(120),
+  savedInstructions: z.string().trim().max(600),
+  neighborhoodId: z.string().uuid(),
+});
+
 type VendorRow = {
   id: string;
   store_name: string;
@@ -164,5 +171,33 @@ export const updateVendorOrderStatus = createServerFn({ method: "POST" })
     } catch (error) {
       console.error("updateVendorOrderStatus failed:", error);
       throw new Error("Order status update failed.");
+    }
+  });
+
+export const upsertCustomerProfile = createServerFn({ method: "POST" })
+  .inputValidator((input) => upsertCustomerProfileInputSchema.parse(input))
+  .handler(async ({ data }) => {
+    try {
+      const { error } = await (supabaseAdmin as any).from("customers").upsert(
+        {
+          phone_number: data.phoneNumber,
+          full_name: data.fullName,
+          saved_instructions: data.savedInstructions,
+          neighborhood_id: data.neighborhoodId,
+        },
+        {
+          onConflict: "phone_number",
+          ignoreDuplicates: false,
+        },
+      );
+
+      if (error) {
+        throw new Error(error.message);
+      }
+
+      return { ok: true };
+    } catch (error) {
+      console.error("upsertCustomerProfile failed:", error);
+      throw new Error("Failed to save customer profile.");
     }
   });
