@@ -107,8 +107,6 @@ type CartItem = Product & {
 
 type CheckoutStep = "details" | "success";
 
-type CheckoutUser = UserEntity;
-
 function Index() {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [orders, setOrders] = useState<OrderEntity[]>([]);
@@ -119,7 +117,12 @@ function Index() {
   const [phoneNumber, setPhoneNumber] = useState("");
   const [deliveryNotes, setDeliveryNotes] = useState("");
 
-  const checkoutUser: CheckoutUser | null = null;
+  const checkoutUser: UserEntity = {
+    id: createEntityId(),
+    fullName,
+    phoneNumber: formatMoroccoPhoneForPayload(phoneNumber),
+    role: "customer",
+  };
 
   const addToCart = (product: Product) => {
     setCartItems((currentItems) => {
@@ -187,7 +190,7 @@ function Index() {
       status: "confirmed",
       totalMad: cartTotal,
       itemCount: cartCount,
-      userId: checkoutUser?.id ?? createEntityId(),
+      userId: checkoutUser.id,
       createdAt: new Date().toISOString(),
     };
 
