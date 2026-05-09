@@ -102,6 +102,16 @@ function Index() {
             </span>
           </button>
         </div>
+        <div className="mx-auto w-full max-w-6xl px-4 pb-3 sm:hidden">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              aria-label="Search products"
+              placeholder="Search essentials"
+              className="h-10 w-full rounded-xl border border-input bg-card pl-9 pr-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+            />
+          </div>
+        </div>
       </header>
 
       <section className="mx-auto grid w-full max-w-6xl gap-6 px-4 pt-6 sm:px-6 md:grid-cols-2 md:gap-8 md:pt-10">
