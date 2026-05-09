@@ -10,10 +10,14 @@ import {
   UserCircle2,
   Carrot,
   Plus,
+  Minus,
+  Trash2,
   Sparkles,
   ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { toast } from "sonner";
 import heroImage from "@/assets/morocco-cyclist-hero.jpg";
 import khobzImage from "@/assets/product-khobz.jpg";
 import mintTeaImage from "@/assets/product-mint-tea.jpg";
@@ -54,178 +58,344 @@ const categories = [
 ];
 
 const products = [
-  { name: "Khobz Artisan Bread", price: 8, image: khobzImage, alt: "Fresh Moroccan khobz bread" },
-  { name: "Fresh Mint & Tea Pack", price: 19, image: mintTeaImage, alt: "Fresh mint leaves with Moroccan tea" },
-  { name: "Seasonal Vegetable Mix", price: 24, image: vegetablesImage, alt: "Colorful selection of fresh vegetables" },
-  { name: "Daily Dairy Bundle", price: 28, image: dairyImage, alt: "Milk and yogurt dairy essentials" },
+  {
+    id: "khobz",
+    name: "Khobz Artisan Bread",
+    price: 8,
+    image: khobzImage,
+    alt: "Fresh Moroccan khobz bread",
+  },
+  {
+    id: "mint-tea",
+    name: "Fresh Mint & Tea Pack",
+    price: 19,
+    image: mintTeaImage,
+    alt: "Fresh mint leaves with Moroccan tea",
+  },
+  {
+    id: "vegetables",
+    name: "Seasonal Vegetable Mix",
+    price: 24,
+    image: vegetablesImage,
+    alt: "Colorful selection of fresh vegetables",
+  },
+  {
+    id: "dairy",
+    name: "Daily Dairy Bundle",
+    price: 28,
+    image: dairyImage,
+    alt: "Milk and yogurt dairy essentials",
+  },
 ];
 
+type Product = (typeof products)[number];
+
+type CartItem = Product & {
+  quantity: number;
+};
+
 function Index() {
-  const [cartCount, setCartCount] = useState(0);
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [isCartOpen, setIsCartOpen] = useState(false);
+
+  const addToCart = (product: Product) => {
+    setCartItems((currentItems) => {
+      const existingItem = currentItems.find((item) => item.id === product.id);
+
+      if (existingItem) {
+        return currentItems.map((item) =>
+          item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item,
+        );
+      }
+
+      return [...currentItems, { ...product, quantity: 1 }];
+    });
+
+    toast.success("Added to cart", {
+      description: product.name,
+      duration: 1400,
+    });
+  };
+
+  const increaseQuantity = (productId: string) => {
+    setCartItems((currentItems) =>
+      currentItems.map((item) =>
+        item.id === productId ? { ...item, quantity: item.quantity + 1 } : item,
+      ),
+    );
+  };
+
+  const decreaseQuantity = (productId: string) => {
+    setCartItems((currentItems) =>
+      currentItems
+        .map((item) => (item.id === productId ? { ...item, quantity: item.quantity - 1 } : item))
+        .filter((item) => item.quantity > 0),
+    );
+  };
+
+  const removeItem = (productId: string) => {
+    setCartItems((currentItems) => currentItems.filter((item) => item.id !== productId));
+  };
+
+  const cartCount = useMemo(
+    () => cartItems.reduce((total, item) => total + item.quantity, 0),
+    [cartItems],
+  );
+
+  const cartTotal = useMemo(
+    () => cartItems.reduce((total, item) => total + item.price * item.quantity, 0),
+    [cartItems],
+  );
 
   const cartLabel = useMemo(() => `${cartCount} item${cartCount === 1 ? "" : "s"}`, [cartCount]);
 
   return (
-    <main className="app-shell min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-50 border-b border-border/70 glass-panel">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-3 px-4 sm:px-6">
-          <a href="#" className="inline-flex items-center gap-2">
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-primary/15 text-primary">
-              <Bike className="size-5" />
-            </span>
-            <span className="text-base font-semibold tracking-tight text-gradient-brand">Bzaf Fresh</span>
-          </a>
+    <Sheet open={isCartOpen} onOpenChange={setIsCartOpen}>
+      <main className="app-shell min-h-screen bg-background text-foreground">
+        <header className="sticky top-0 z-50 border-b border-border/70 glass-panel">
+          <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-3 px-4 sm:px-6">
+            <a href="#" className="inline-flex items-center gap-2">
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-primary/15 text-primary">
+                <Bike className="size-5" />
+              </span>
+              <span className="text-base font-semibold tracking-tight text-gradient-brand">
+                Bzaf Fresh
+              </span>
+            </a>
 
-          <div className="relative ml-auto hidden min-w-0 flex-1 max-w-md sm:block">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              aria-label="Search products"
-              placeholder="Search essentials"
-              className="h-10 w-full rounded-xl border border-input bg-card pl-9 pr-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
-            />
-          </div>
+            <div className="relative ml-auto hidden min-w-0 max-w-md flex-1 sm:block">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                aria-label="Search products"
+                placeholder="Search essentials"
+                className="h-10 w-full rounded-xl border border-input bg-card pl-9 pr-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+              />
+            </div>
 
-          <button
-            aria-label="User profile"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-card text-foreground transition hover:bg-muted"
-          >
-            <UserCircle2 className="size-5" />
-          </button>
-
-          <button
-            aria-label={cartLabel}
-            className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-card text-foreground transition hover:bg-muted"
-          >
-            <ShoppingCart className="size-5" />
-            <span className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[11px] font-semibold text-accent-foreground">
-              {cartCount}
-            </span>
-          </button>
-        </div>
-        <div className="mx-auto w-full max-w-6xl px-4 pb-3 sm:hidden">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              aria-label="Search products"
-              placeholder="Search essentials"
-              className="h-10 w-full rounded-xl border border-input bg-card pl-9 pr-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
-            />
-          </div>
-        </div>
-      </header>
-
-      <section className="mx-auto grid w-full max-w-6xl gap-6 px-4 pt-6 sm:px-6 md:grid-cols-2 md:gap-8 md:pt-10">
-        <div className="flex flex-col justify-center gap-4 animate-fade-in">
-          <p className="inline-flex w-fit items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-            <Sparkles className="size-3.5" />
-            Bicycle delivery across Morocco
-          </p>
-          <h1 className="text-balance text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
-            Daily groceries delivered in minutes, cleanly and reliably.
-          </h1>
-          <p className="max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">
-            Fresh essentials from bakery to vegetables, delivered by local bicycle couriers for a
-            faster and zero-emission Moroccan city experience.
-          </p>
-          <div className="flex items-center gap-3 pt-1">
-            <Button variant="hero" size="xl" className="rounded-2xl">
-              Start shopping
-            </Button>
-            <span className="text-sm font-medium text-muted-foreground">Avg. delivery: 18 min</span>
-          </div>
-        </div>
-
-        <div className="signature-tilt overflow-hidden rounded-2xl border border-border/70 bg-card animate-enter">
-          <img
-            src={heroImage}
-            alt="Bicycle courier delivering groceries in Morocco"
-            className="h-full w-full object-cover"
-            width={1920}
-            height={1080}
-          />
-        </div>
-      </section>
-
-      <section className="mx-auto mt-8 w-full max-w-6xl px-4 sm:px-6">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-semibold tracking-tight">Quick categories</h2>
-          <span className="text-xs font-medium text-muted-foreground">Essentials first</span>
-        </div>
-        <div className="category-scroll flex gap-3 overflow-x-auto pb-1">
-          {categories.map((category) => {
-            const Icon = category.icon;
-            return (
-              <button
-                key={category.name}
-                className="surface-panel inline-flex min-w-max items-center gap-2 rounded-xl border border-border px-4 py-3 text-sm font-medium text-surface-foreground transition hover:-translate-y-0.5 hover:border-primary/30 hover:text-foreground"
-              >
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-primary/12 text-primary">
-                  <Icon className="size-4" />
-                </span>
-                {category.name}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="mx-auto mt-8 w-full max-w-6xl px-4 pb-10 sm:px-6">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold tracking-tight">Featured products</h2>
-          <span className="text-xs font-medium text-muted-foreground">Prices in MAD</span>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          {products.map((product) => (
-            <article
-              key={product.name}
-              className="signature-tilt group overflow-hidden rounded-2xl border border-border bg-card"
+            <button
+              aria-label="User profile"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-card text-foreground transition hover:bg-muted"
             >
-              <div className="aspect-[4/3] overflow-hidden">
-                <img
-                  src={product.image}
-                  alt={product.alt}
-                  className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                  loading="lazy"
-                  width={1024}
-                  height={768}
-                />
-              </div>
-              <div className="space-y-3 p-3 sm:p-4">
-                <div>
-                  <h3 className="line-clamp-2 text-sm font-semibold tracking-tight sm:text-base">
-                    {product.name}
-                  </h3>
-                  <p className="mt-1 text-sm font-semibold text-primary">{product.price} MAD</p>
-                </div>
-                <Button
-                  variant="soft"
-                  size="sm"
-                  className="w-full rounded-xl"
-                  onClick={() => setCartCount((count) => count + 1)}
-                >
-                  <Plus className="size-4" />
-                  Add
-                </Button>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
+              <UserCircle2 className="size-5" />
+            </button>
 
-      <section className="mx-auto mb-10 w-full max-w-6xl px-4 sm:px-6">
-        <div className="surface-panel flex items-center gap-3 rounded-2xl border border-success/30 px-4 py-4">
-          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-success/15 text-success">
-            <ShieldCheck className="size-5" />
-          </span>
-          <div>
-            <p className="text-sm font-semibold text-foreground">Zero Carbon Emissions</p>
-            <p className="text-sm text-muted-foreground">
-              Every order is delivered by bicycle, reducing traffic and keeping Moroccan air cleaner.
-            </p>
+            <SheetTrigger asChild>
+              <button
+                aria-label={cartLabel}
+                className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-card text-foreground transition hover:bg-muted"
+              >
+                <ShoppingCart className="size-5" />
+                <span className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[11px] font-semibold text-destructive-foreground">
+                  {cartCount}
+                </span>
+              </button>
+            </SheetTrigger>
           </div>
-        </div>
-      </section>
-    </main>
+          <div className="mx-auto w-full max-w-6xl px-4 pb-3 sm:hidden">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                aria-label="Search products"
+                placeholder="Search essentials"
+                className="h-10 w-full rounded-xl border border-input bg-card pl-9 pr-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+              />
+            </div>
+          </div>
+        </header>
+
+        <section className="mx-auto grid w-full max-w-6xl gap-6 px-4 pt-6 sm:px-6 md:grid-cols-2 md:gap-8 md:pt-10">
+          <div className="animate-fade-in flex flex-col justify-center gap-4">
+            <p className="inline-flex w-fit items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+              <Sparkles className="size-3.5" />
+              Bicycle delivery across Morocco
+            </p>
+            <h1 className="text-balance text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+              Daily groceries delivered in minutes, cleanly and reliably.
+            </h1>
+            <p className="max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">
+              Fresh essentials from bakery to vegetables, delivered by local bicycle couriers for a
+              faster and zero-emission Moroccan city experience.
+            </p>
+            <div className="flex items-center gap-3 pt-1">
+              <Button variant="hero" size="xl" className="rounded-2xl">
+                Start shopping
+              </Button>
+              <span className="text-sm font-medium text-muted-foreground">Avg. delivery: 18 min</span>
+            </div>
+          </div>
+
+          <div className="signature-tilt animate-enter overflow-hidden rounded-2xl border border-border/70 bg-card">
+            <img
+              src={heroImage}
+              alt="Bicycle courier delivering groceries in Morocco"
+              className="h-full w-full object-cover"
+              width={1920}
+              height={1080}
+            />
+          </div>
+        </section>
+
+        <section className="mx-auto mt-8 w-full max-w-6xl px-4 sm:px-6">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-lg font-semibold tracking-tight">Quick categories</h2>
+            <span className="text-xs font-medium text-muted-foreground">Essentials first</span>
+          </div>
+          <div className="category-scroll flex gap-3 overflow-x-auto pb-1">
+            {categories.map((category) => {
+              const Icon = category.icon;
+              return (
+                <button
+                  key={category.name}
+                  className="surface-panel inline-flex min-w-max items-center gap-2 rounded-xl border border-border px-4 py-3 text-sm font-medium text-surface-foreground transition hover:-translate-y-0.5 hover:border-primary/30 hover:text-foreground"
+                >
+                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-primary/12 text-primary">
+                    <Icon className="size-4" />
+                  </span>
+                  {category.name}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="mx-auto mt-8 w-full max-w-6xl px-4 pb-10 sm:px-6">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-lg font-semibold tracking-tight">Featured products</h2>
+            <span className="text-xs font-medium text-muted-foreground">Prices in MAD</span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            {products.map((product) => (
+              <article
+                key={product.id}
+                className="signature-tilt group overflow-hidden rounded-2xl border border-border bg-card"
+              >
+                <div className="aspect-[4/3] overflow-hidden">
+                  <img
+                    src={product.image}
+                    alt={product.alt}
+                    className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                    loading="lazy"
+                    width={1024}
+                    height={768}
+                  />
+                </div>
+                <div className="space-y-3 p-3 sm:p-4">
+                  <div>
+                    <h3 className="line-clamp-2 text-sm font-semibold tracking-tight sm:text-base">
+                      {product.name}
+                    </h3>
+                    <p className="mt-1 text-sm font-semibold text-primary">{product.price} MAD</p>
+                  </div>
+                  <Button
+                    variant="soft"
+                    size="sm"
+                    className="w-full rounded-xl"
+                    onClick={() => addToCart(product)}
+                  >
+                    <Plus className="size-4" />
+                    Add
+                  </Button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="mx-auto mb-10 w-full max-w-6xl px-4 sm:px-6">
+          <div className="surface-panel flex items-center gap-3 rounded-2xl border border-success/30 px-4 py-4">
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-success/15 text-success">
+              <ShieldCheck className="size-5" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-foreground">Zero Carbon Emissions</p>
+              <p className="text-sm text-muted-foreground">
+                Every order is delivered by bicycle, reducing traffic and keeping Moroccan air
+                cleaner.
+              </p>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <SheetContent side="right" className="flex h-full w-full flex-col p-0 sm:max-w-md">
+        <SheetHeader className="border-b border-border p-5">
+          <SheetTitle className="text-left text-xl">Your Cart</SheetTitle>
+          <SheetDescription className="text-left">{cartLabel} in your basket</SheetDescription>
+        </SheetHeader>
+
+        {cartItems.length === 0 ? (
+          <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
+            <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+              <ShoppingCart className="size-6" />
+            </div>
+            <p className="mt-5 text-lg font-semibold text-foreground">Your cart is empty</p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Let&apos;s get some fresh groceries!
+            </p>
+            <Button variant="hero" className="mt-6 rounded-xl" onClick={() => setIsCartOpen(false)}>
+              Continue Shopping
+            </Button>
+          </div>
+        ) : (
+          <>
+            <div className="flex-1 space-y-3 overflow-y-auto p-4">
+              {cartItems.map((item) => (
+                <article
+                  key={item.id}
+                  className="surface-panel flex items-center gap-3 rounded-xl border border-border p-3"
+                >
+                  <img
+                    src={item.image}
+                    alt={item.alt}
+                    className="h-14 w-14 rounded-lg object-cover"
+                    width={112}
+                    height={112}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-foreground">{item.name}</p>
+                    <p className="text-sm font-medium text-primary">{item.price} MAD</p>
+                    <div className="mt-2 inline-flex items-center gap-2">
+                      <button
+                        aria-label={`Decrease quantity of ${item.name}`}
+                        onClick={() => decreaseQuantity(item.id)}
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border text-foreground transition hover:bg-muted"
+                      >
+                        <Minus className="size-3.5" />
+                      </button>
+                      <span className="min-w-5 text-center text-sm font-semibold">{item.quantity}</span>
+                      <button
+                        aria-label={`Increase quantity of ${item.name}`}
+                        onClick={() => increaseQuantity(item.id)}
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border text-foreground transition hover:bg-muted"
+                      >
+                        <Plus className="size-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  <button
+                    aria-label={`Remove ${item.name}`}
+                    onClick={() => removeItem(item.id)}
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+                  >
+                    <Trash2 className="size-4" />
+                  </button>
+                </article>
+              ))}
+            </div>
+
+            <div className="border-t border-border p-5">
+              <div className="mb-4 flex items-center justify-between">
+                <p className="text-sm font-medium text-muted-foreground">Total Price</p>
+                <p className="text-xl font-semibold text-foreground">{cartTotal} MAD</p>
+              </div>
+              <Button variant="hero" size="lg" className="w-full rounded-xl">
+                Proceed to Checkout
+              </Button>
+            </div>
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
   );
 }
