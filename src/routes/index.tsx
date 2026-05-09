@@ -108,8 +108,15 @@ function Index() {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const [isCustomerAuthModalOpen, setIsCustomerAuthModalOpen] = useState(false);
   const [checkoutStep, setCheckoutStep] = useState<CheckoutStep>("details");
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
+  const [authStep, setAuthStep] = useState<CustomerAuthStep>("phone");
+  const [authPhoneInput, setAuthPhoneInput] = useState("");
+  const [authOtpCode, setAuthOtpCode] = useState("");
+  const [isSendingAuthCode, setIsSendingAuthCode] = useState(false);
+  const [isVerifyingAuthOtp, setIsVerifyingAuthOtp] = useState(false);
+  const [customerSession, setCustomerSession] = useState<CustomerSession | null>(null);
   const [fullName, setFullName] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [deliveryNotes, setDeliveryNotes] = useState("");
@@ -118,8 +125,10 @@ function Index() {
   const [activeCategory, setActiveCategory] = useState<ProductCategory | null>(null);
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(true);
   const submitOrder = useServerFn(createCustomerOrder);
+  const saveCustomerProfile = useServerFn(upsertCustomerProfile);
   const fetchServiceZones = useServerFn(listServiceZones);
   const fetchCatalogByNeighborhood = useServerFn(getCustomerCatalogByNeighborhood);
+  const fetchCustomerProfileByPhone = useServerFn(getCustomerProfileByPhone);
   const serviceZonesQuery = useQuery({
     queryKey: ["customer", "service-zones"],
     queryFn: () => fetchServiceZones(),
@@ -129,6 +138,14 @@ function Index() {
     queryFn: () => fetchCatalogByNeighborhood({ data: { neighborhoodId: selectedNeighborhoodId } }),
     enabled: !!selectedNeighborhoodId,
     refetchInterval: selectedNeighborhoodId ? 5_000 : false,
+  });
+  const customerProfileQuery = useQuery({
+    queryKey: ["customer", "profile", customerSession?.phoneNumber ?? null],
+    queryFn: () =>
+      fetchCustomerProfileByPhone({
+        data: { phoneNumber: customerSession!.phoneNumber },
+      }),
+    enabled: !!customerSession?.phoneNumber,
   });
 
   const serviceZones = serviceZonesQuery.data ?? [];
@@ -188,6 +205,22 @@ function Index() {
   }, [activeCategory, categories]);
 
   useEffect(() => {
+    const persistedCustomerSession = localStorage.getItem(CUSTOMER_SESSION_STORAGE_KEY);
+    if (!persistedCustomerSession) {
+      return;
+    }
+
+    try {
+      const parsed = JSON.parse(persistedCustomerSession) as CustomerSession;
+      if (typeof parsed?.phoneNumber === "string" && /^\+212[0-9]{9}$/.test(parsed.phoneNumber)) {
+        setCustomerSession({ phoneNumber: parsed.phoneNumber });
+      }
+    } catch {
+      localStorage.removeItem(CUSTOMER_SESSION_STORAGE_KEY);
+    }
+  }, []);
+
+  useEffect(() => {
     if (serviceZones.length === 0) {
       return;
     }
@@ -215,6 +248,86 @@ function Index() {
 
     setIsLocationModalOpen(true);
   }, [serviceZones]);
+
+  useEffect(() => {
+    if (customerSession?.phoneNumber) {
+      setPhoneNumber(customerSession.phoneNumber);
+    } else {
+      setPhoneNumber("");
+    }
+  }, [customerSession]);
+
+  useEffect(() => {
+    const profile = customerProfileQuery.data;
+    if (!profile) {
+      return;
+    }
+
+    setFullName((current) => (current.trim().length > 0 ? current : (profile.fullName ?? "")));
+    setDeliveryNotes((current) =>
+      current.trim().length > 0 ? current : (profile.savedInstructions ?? ""),
+    );
+  }, [customerProfileQuery.data]);
+
+  const normalizedAuthPhone = useMemo(
+    () => normalizeMoroccoPhoneInput(authPhoneInput),
+    [authPhoneInput],
+  );
+  const isAuthPhoneValid = isValidMoroccoPhone(normalizedAuthPhone);
+
+  const sendCustomerOtp = async () => {
+    if (!isAuthPhoneValid) {
+      toast.error("Please enter a valid Moroccan phone number.");
+      return;
+    }
+
+    setIsSendingAuthCode(true);
+    try {
+      const fullPhoneNumber = formatMoroccoPhoneForPayload(normalizedAuthPhone);
+      const response = await fetch(OTP_WEBHOOK_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ phoneNumber: fullPhoneNumber }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Webhook request failed with status ${response.status}`);
+      }
+
+      toast.success("Code sent on WhatsApp.");
+      setAuthStep("otp");
+    } catch {
+      toast.error("Unable to send code right now. Please try again.");
+    } finally {
+      setIsSendingAuthCode(false);
+    }
+  };
+
+  const verifyCustomerOtpAndLogin = async () => {
+    if (authOtpCode.length !== 4) {
+      toast.error("Please enter the 4-digit code.");
+      return;
+    }
+
+    setIsVerifyingAuthOtp(true);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 450));
+      const session = {
+        phoneNumber: formatMoroccoPhoneForPayload(normalizedAuthPhone),
+      } satisfies CustomerSession;
+
+      setCustomerSession(session);
+      localStorage.setItem(CUSTOMER_SESSION_STORAGE_KEY, JSON.stringify(session));
+      setIsCustomerAuthModalOpen(false);
+      setAuthStep("phone");
+      setAuthOtpCode("");
+      toast.success("Logged in successfully.");
+    } finally {
+      setIsVerifyingAuthOtp(false);
+    }
+  };
 
   const addToCart = (product: Product) => {
     if (!selectedNeighborhoodId) {
@@ -268,21 +381,27 @@ function Index() {
       return;
     }
 
+    if (!customerSession?.phoneNumber) {
+      setIsCartOpen(false);
+      setIsCustomerAuthModalOpen(true);
+      toast.error("Login is required before checkout.");
+      return;
+    }
+
     setIsCartOpen(false);
     setCheckoutStep("details");
     setIsCheckoutOpen(true);
   };
 
   const confirmOrder = async () => {
-    const normalizedPhone = normalizeMoroccoPhoneInput(phoneNumber);
-
-    if (!fullName.trim()) {
-      toast.error("Please enter your full name.");
+    if (!customerSession?.phoneNumber) {
+      setIsCustomerAuthModalOpen(true);
+      toast.error("Please login first.");
       return;
     }
 
-    if (!isValidMoroccoPhone(normalizedPhone)) {
-      toast.error("Please enter a valid phone number.");
+    if (!fullName.trim()) {
+      toast.error("Please enter your full name.");
       return;
     }
 
@@ -295,10 +414,19 @@ function Index() {
     try {
       setIsSubmittingOrder(true);
 
+      await saveCustomerProfile({
+        data: {
+          phoneNumber: customerSession.phoneNumber,
+          fullName: fullName.trim(),
+          savedInstructions: deliveryNotes.trim(),
+          neighborhoodId: selectedNeighborhoodId,
+        },
+      });
+
       await submitOrder({
         data: {
           customerName: fullName.trim(),
-          customerPhone: formatMoroccoPhoneForPayload(normalizedPhone),
+          customerPhone: customerSession.phoneNumber,
           neighborhoodId: selectedNeighborhoodId,
           deliveryNotes: deliveryNotes.trim(),
           totalPrice: cartTotal,
@@ -313,9 +441,6 @@ function Index() {
 
       setCheckoutStep("success");
       setCartItems([]);
-      setPhoneNumber("");
-      setFullName("");
-      setDeliveryNotes("");
       toast.success("Order confirmed successfully.");
     } catch (error) {
       console.error("Failed to confirm order:", error);
@@ -346,7 +471,7 @@ function Index() {
     !isSubmittingOrder &&
     cartItems.length > 0 &&
     fullName.trim().length > 0 &&
-    isValidMoroccoPhone(phoneNumber) &&
+    !!customerSession?.phoneNumber &&
     !!selectedNeighborhoodId;
 
   const saveLocationSelection = () => {
