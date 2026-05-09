@@ -60,14 +60,16 @@ import {
   normalizeMoroccoPhoneInput,
 } from "@/lib/morocco-phone";
 import {
-  createMasterProduct,
-  listMasterProducts,
   createCommune,
   createNeighborhood,
   listServiceZones,
-  type MeasurementUnit,
   type ServiceZoneTree,
 } from "@/lib/locations.functions";
+import {
+  createMasterProduct,
+  listMasterProducts,
+  type MeasurementUnit,
+} from "@/lib/catalog.functions";
 import { createVendor, listVendors } from "@/lib/vendors.functions";
 
 type AdminTab = "overview" | "orders" | "vendors" | "service-zones" | "catalog" | "settings";
@@ -84,6 +86,7 @@ const navItems: Array<{ label: string; tab: AdminTab; icon: ComponentType<{ clas
 const initialVendors: VendorEntity[] = [];
 
 const initialMasterProducts: MasterProductEntity[] = [];
+const measurementUnits: MeasurementUnit[] = ["Kg", "Liter", "Piece", "Pack"];
 
 export const Route = createFileRoute("/admin")({
   validateSearch: (search: Record<string, unknown>) => {
@@ -113,6 +116,8 @@ function AdminPage() {
   const fetchServiceZones = useServerFn(listServiceZones);
   const saveCommune = useServerFn(createCommune);
   const saveNeighborhood = useServerFn(createNeighborhood);
+  const fetchMasterProducts = useServerFn(listMasterProducts);
+  const saveMasterProductToDatabase = useServerFn(createMasterProduct);
   const vendorsQuery = useQuery({
     queryKey: ["admin", "vendors"],
     queryFn: () => fetchVendors(),
@@ -121,11 +126,24 @@ function AdminPage() {
     queryKey: ["admin", "service-zones"],
     queryFn: () => fetchServiceZones(),
   });
+  const masterProductsQuery = useQuery({
+    queryKey: ["admin", "master-products"],
+    queryFn: () => fetchMasterProducts(),
+  });
 
   const vendors = vendorsQuery.data ?? initialVendors;
   const serviceZones = serviceZonesQuery.data ?? [];
+  const masterProducts =
+    masterProductsQuery.data?.map(
+      (row): MasterProductEntity => ({
+        id: row.id,
+        name: row.product_name,
+        category: "General",
+        measurementUnit: row.measurement_unit,
+        createdAt: row.created_at,
+      }),
+    ) ?? initialMasterProducts;
 
-  const [masterProducts, setMasterProducts] = useState<MasterProductEntity[]>(initialMasterProducts);
   const [isVendorPanelOpen, setIsVendorPanelOpen] = useState(false);
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
 
@@ -146,7 +164,7 @@ function AdminPage() {
   const [productForm, setProductForm] = useState({
     name: "",
     category: "Vegetables",
-    price: "",
+    measurementUnit: "Piece" as MeasurementUnit,
   });
 
   const activeVendorCount = useMemo(
@@ -244,26 +262,28 @@ function AdminPage() {
     }
   };
 
-  const saveMasterProduct = () => {
-    const normalizedPrice = Number(productForm.price);
-
-    if (!productForm.name || !productForm.category || Number.isNaN(normalizedPrice) || normalizedPrice <= 0) {
-      toast.error("Please enter a valid product name, category, and price.");
+  const saveMasterProduct = async () => {
+    if (!productForm.name.trim()) {
+      toast.error("Please enter a valid product name.");
       return;
     }
 
-    const nextProduct: MasterProductEntity = {
-      id: createEntityId(),
-      name: productForm.name,
-      category: productForm.category,
-      price: normalizedPrice,
-      createdAt: new Date().toISOString(),
-    };
+    try {
+      await saveMasterProductToDatabase({
+        data: {
+          name: productForm.name.trim(),
+          measurementUnit: productForm.measurementUnit,
+        },
+      });
 
-    setMasterProducts((current) => [nextProduct, ...current]);
-    setProductForm({ name: "", category: "Vegetables", price: "" });
-    setIsProductModalOpen(false);
-    toast.success("Master product saved successfully.");
+      await masterProductsQuery.refetch();
+      setProductForm({ name: "", category: "Vegetables", measurementUnit: "Piece" });
+      setIsProductModalOpen(false);
+      toast.success("Master product saved successfully.");
+    } catch (error) {
+      console.error("Failed to save master product:", error);
+      toast.error("Failed to save master product.");
+    }
   };
 
   return (
