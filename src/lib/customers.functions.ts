@@ -16,6 +16,11 @@ const verifyOtpCodeInputSchema = z.object({
   otpCode: z.string().trim().regex(/^[0-9]{4}$/),
 });
 
+const upsertCustomerNeighborhoodInputSchema = z.object({
+  phoneNumber: z.string().trim().regex(/^\+212[0-9]{9}$/),
+  neighborhoodId: z.string().uuid(),
+});
+
 type CustomerRow = {
   id: string;
   phone_number: string;
@@ -124,5 +129,31 @@ export const getCustomerProfileByPhone = createServerFn({ method: "POST" })
     } catch (error) {
       console.error("getCustomerProfileByPhone failed:", error);
       throw new Error("Failed to load customer profile.");
+    }
+  });
+
+export const upsertCustomerNeighborhood = createServerFn({ method: "POST" })
+  .inputValidator((input) => upsertCustomerNeighborhoodInputSchema.parse(input))
+  .handler(async ({ data }) => {
+    try {
+      const { error } = await (supabaseAdmin as any).from("customers").upsert(
+        {
+          phone_number: data.phoneNumber,
+          neighborhood_id: data.neighborhoodId,
+        },
+        {
+          onConflict: "phone_number",
+          ignoreDuplicates: false,
+        },
+      );
+
+      if (error) {
+        throw new Error(error.message);
+      }
+
+      return { ok: true };
+    } catch (error) {
+      console.error("upsertCustomerNeighborhood failed:", error);
+      throw new Error("Failed to sync customer location.");
     }
   });
