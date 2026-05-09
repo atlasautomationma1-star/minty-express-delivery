@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   Bike,
-  Bread,
+  Sandwich,
   Leaf,
   Milk,
   Search,
@@ -47,7 +47,7 @@ export const Route = createFileRoute("/")({
 });
 
 const categories = [
-  { name: "Bakery & Bread", icon: Bread },
+  { name: "Bakery & Bread", icon: Sandwich },
   { name: "Dairy", icon: Milk },
   { name: "Fresh Mint & Tea", icon: Leaf },
   { name: "Vegetables", icon: Carrot },
