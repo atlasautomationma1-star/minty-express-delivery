@@ -52,7 +52,6 @@ import {
 } from "@/components/ui/sidebar";
 import {
   type MasterProductEntity,
-  type VendorEntity,
 } from "@/lib/entities";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -68,7 +67,6 @@ import {
 } from "@/lib/locations.functions";
 import {
   createMasterProduct,
-  getVendorInventoryData,
   listMasterProducts,
   type MeasurementUnit,
 } from "@/lib/catalog.functions";
@@ -94,6 +92,12 @@ const navItems: Array<{ label: string; tab: AdminTab; icon: ComponentType<{ clas
 ];
 
 const initialVendors: AdminVendorRecord[] = [];
+const emptyVendorAnalytics: VendorSalesAnalytics = {
+  todaysRevenueMad: 0,
+  totalAllTimeSalesMad: 0,
+  totalCompletedOrders: 0,
+  lastFiveOrders: [],
+};
 
 const initialMasterProducts: MasterProductEntity[] = [];
 const measurementUnits: MeasurementUnit[] = ["Kg", "Liter", "Piece", "Pack"];
@@ -126,7 +130,6 @@ function AdminPage() {
   const saveVendorDetails = useServerFn(updateVendorDetails);
   const setVendorActiveState = useServerFn(updateVendorActiveState);
   const fetchVendorSalesAnalytics = useServerFn(getVendorSalesAnalytics);
-  const fetchVendorInventoryData = useServerFn(getVendorInventoryData);
   const fetchServiceZones = useServerFn(listServiceZones);
   const saveCommune = useServerFn(createCommune);
   const saveNeighborhood = useServerFn(createNeighborhood);
@@ -217,49 +220,21 @@ function AdminPage() {
     communeOptions.find((commune) => commune.id === manageVendorForm.communeId)?.neighborhoods ?? [];
 
   const openManageVendorPanel = async (vendor: AdminVendorRecord) => {
-    const fallbackSet = () => {
-      setSelectedVendor(vendor);
-      setManageVendorForm({
-        vendorId: vendor.id,
-        storeName: vendor.storeName,
-        ownerName: vendor.ownerName,
-        phoneNumber: normalizeMoroccoPhoneInput(vendor.phoneNumber),
-        communeId: "",
-        neighborhoodId: vendor.neighborhoodId ?? "",
-        isActive: vendor.status === "Active",
-      });
-      setIsManageVendorPanelOpen(true);
-    };
+    const matchingCommune = serviceZones.find((commune) =>
+      commune.neighborhoods.some((neighborhood) => neighborhood.id === vendor.neighborhoodId),
+    );
 
-    try {
-      const inventoryData = await fetchVendorInventoryData();
-      const vendorRow = inventoryData.vendor;
-
-      if (!vendorRow || vendorRow.id !== vendor.id) {
-        fallbackSet();
-        return;
-      }
-
-      const matchingCommune = serviceZones.find((commune) =>
-        commune.neighborhoods.some((neighborhood) => neighborhood.id === vendorRow.neighborhood_id),
-      );
-
-      setSelectedVendor(vendor);
-      setManageVendorForm({
-        vendorId: vendor.id,
-        storeName: vendor.storeName,
-        ownerName: vendor.ownerName,
-        phoneNumber: normalizeMoroccoPhoneInput(vendor.phoneNumber),
-        communeId: matchingCommune?.id ?? "",
-        neighborhoodId: vendorRow.neighborhood_id,
-        isActive: vendor.status === "Active",
-      });
-      setIsManageVendorPanelOpen(true);
-    } catch (error) {
-      console.error("Failed to open vendor profile panel:", error);
-      fallbackSet();
-      toast.error("Unable to load full vendor profile. Showing available details.");
-    }
+    setSelectedVendor(vendor);
+    setManageVendorForm({
+      vendorId: vendor.id,
+      storeName: vendor.storeName,
+      ownerName: vendor.ownerName,
+      phoneNumber: normalizeMoroccoPhoneInput(vendor.phoneNumber),
+      communeId: matchingCommune?.id ?? "",
+      neighborhoodId: vendor.neighborhoodId ?? "",
+      isActive: vendor.status === "Active",
+    });
+    setIsManageVendorPanelOpen(true);
   };
 
   const handleVendorActiveStateToggle = async (isActive: boolean) => {
