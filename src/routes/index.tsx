@@ -23,9 +23,11 @@ import {
   Milk,
   Croissant,
   Package,
+  MessageCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import {
   formatMoroccoPhoneForPayload,
   isValidMoroccoPhone,
@@ -33,8 +35,9 @@ import {
 } from "@/lib/morocco-phone";
 import { getCustomerCatalogByNeighborhood } from "@/lib/catalog.functions";
 import type { ProductCategory } from "@/lib/catalog.functions";
+import { getCustomerProfileByPhone } from "@/lib/customers.functions";
 import { listServiceZones } from "@/lib/locations.functions";
-import { createCustomerOrder } from "@/lib/orders.functions";
+import { createCustomerOrder, upsertCustomerProfile } from "@/lib/orders.functions";
 import heroImage from "@/assets/morocco-cyclist-hero.jpg";
 
 export const Route = createFileRoute("/")({
@@ -92,6 +95,14 @@ type CartItem = Product & {
 
 type CheckoutStep = "details" | "success";
 const LOCATION_STORAGE_KEY = "bzaf.selectedNeighborhood";
+const CUSTOMER_SESSION_STORAGE_KEY = "bzaf.customerSession";
+const OTP_WEBHOOK_URL = "https://n8n.srv961724.hstgr.cloud/webhook/otpwtss";
+
+type CustomerAuthStep = "phone" | "otp";
+
+type CustomerSession = {
+  phoneNumber: string;
+};
 
 function Index() {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
