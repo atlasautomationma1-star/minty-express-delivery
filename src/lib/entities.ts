@@ -25,6 +25,7 @@ export interface OrderEntity extends EntityBase {
   status: "pending" | "confirmed" | "delivering" | "completed";
   totalMad: number;
   itemCount: number;
+  userId?: string;
 }
 
 export interface UserEntity extends EntityBase {
