@@ -990,10 +990,29 @@ function Index() {
           <div className="absolute inset-0 bg-black/50" />
           <section className="absolute inset-0 flex items-center justify-center px-4">
             <div className="w-full max-w-md rounded-2xl border border-border bg-background p-5 shadow-2xl">
-              <h2 className="text-lg font-semibold text-foreground">Customer Login</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Sign in with your WhatsApp OTP to continue.</p>
+              <h2 className="text-lg font-semibold text-foreground">
+                {customerSession ? "Account" : "Customer Login"}
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {customerSession
+                  ? "You are currently signed in."
+                  : "Sign in with your WhatsApp OTP to continue."}
+              </p>
 
-              {authStep === "phone" ? (
+              {customerSession ? (
+                <div className="mt-4 space-y-3">
+                  <section className="space-y-2 rounded-2xl border border-primary/30 bg-primary/10 p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-primary">Phone Number</p>
+                    <p className="text-sm font-medium text-foreground">{customerSession.phoneNumber}</p>
+                  </section>
+                  <Button variant="soft" className="w-full rounded-xl" onClick={() => setIsCustomerAuthModalOpen(false)}>
+                    Close
+                  </Button>
+                  <Button variant="destructive" className="w-full rounded-xl" onClick={logoutCustomer}>
+                    Logout
+                  </Button>
+                </div>
+              ) : authStep === "phone" ? (
                 <div className="mt-4 space-y-3">
                   <div className="space-y-2">
                     <label htmlFor="customer-auth-phone" className="text-xs font-medium text-muted-foreground">
@@ -1056,6 +1075,7 @@ function Index() {
                     className="w-full"
                     onClick={() => {
                       setAuthStep("phone");
+                      setAuthPhoneForOtp("");
                       setAuthOtpCode("");
                     }}
                   >
