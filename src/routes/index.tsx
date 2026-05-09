@@ -685,22 +685,6 @@ function Index() {
                   </section>
 
                   <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
-                    <h3 className="text-sm font-semibold text-foreground">Location Pin</h3>
-                    <div className="flex items-center justify-center rounded-xl border border-dashed border-border bg-muted/40 p-6 text-center">
-                      <div className="space-y-2">
-                        <span className="mx-auto inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary/15 text-primary">
-                          <MapPin className="size-5" />
-                        </span>
-                        <p className="text-sm text-muted-foreground">Map preview placeholder</p>
-                      </div>
-                    </div>
-                    <Button variant="soft" className="w-full rounded-xl">
-                      <MapPin className="size-4" />
-                      Pin your exact location on Map
-                    </Button>
-                  </section>
-
-                  <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
                     <h3 className="text-sm font-semibold text-foreground">Payment Method</h3>
                     <button className="flex w-full items-center justify-between rounded-xl border border-primary/30 bg-primary/10 p-3 text-left">
                       <span className="inline-flex items-center gap-2 text-sm font-medium text-foreground">
