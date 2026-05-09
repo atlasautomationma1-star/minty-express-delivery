@@ -23,6 +23,12 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { createEntityId, type OrderEntity, type UserEntity } from "@/lib/entities";
+import {
+  formatMoroccoPhoneForPayload,
+  isValidMoroccoPhone,
+  normalizeMoroccoPhoneInput,
+} from "@/lib/morocco-phone";
 import heroImage from "@/assets/morocco-cyclist-hero.jpg";
 import khobzImage from "@/assets/product-khobz.jpg";
 import mintTeaImage from "@/assets/product-mint-tea.jpg";
@@ -103,6 +109,7 @@ type CheckoutStep = "details" | "success";
 
 function Index() {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [orders, setOrders] = useState<OrderEntity[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [checkoutStep, setCheckoutStep] = useState<CheckoutStep>("details");
@@ -156,8 +163,44 @@ function Index() {
   };
 
   const confirmOrder = () => {
+    const normalizedPhone = normalizeMoroccoPhoneInput(phoneNumber);
+
+    if (!fullName.trim()) {
+      toast.error("Please enter your full name.");
+      return;
+    }
+
+    if (!isValidMoroccoPhone(normalizedPhone)) {
+      toast.error("Please enter a valid phone number.");
+      return;
+    }
+
+    const nextUser: UserEntity = {
+      id: createEntityId(),
+      fullName: fullName.trim(),
+      phoneNumber: formatMoroccoPhoneForPayload(normalizedPhone),
+      role: "customer",
+      createdAt: new Date().toISOString(),
+    };
+
+    const nextOrder: OrderEntity = {
+      id: createEntityId(),
+      customerName: fullName.trim(),
+      customerPhone: formatMoroccoPhoneForPayload(normalizedPhone),
+      deliveryNotes: deliveryNotes.trim(),
+      status: "confirmed",
+      totalMad: cartTotal,
+      itemCount: cartCount,
+      userId: nextUser.id,
+      createdAt: new Date().toISOString(),
+    };
+
+    setOrders((current) => [nextOrder, ...current]);
     setCheckoutStep("success");
     setCartItems([]);
+    setPhoneNumber("");
+    setFullName("");
+    setDeliveryNotes("");
   };
 
   const returnToHome = () => {
@@ -176,6 +219,8 @@ function Index() {
   );
 
   const cartLabel = useMemo(() => `${cartCount} item${cartCount === 1 ? "" : "s"}`, [cartCount]);
+
+  const canConfirmOrder = cartItems.length > 0 && fullName.trim().length > 0 && isValidMoroccoPhone(phoneNumber);
 
   return (
     <>
@@ -497,13 +542,18 @@ function Index() {
                       <label className="text-xs font-medium text-muted-foreground" htmlFor="phoneNumber">
                         Phone Number
                       </label>
-                      <input
-                        id="phoneNumber"
-                        value={phoneNumber}
-                        onChange={(event) => setPhoneNumber(event.target.value)}
-                        placeholder="06 XX XX XX XX"
-                        className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
-                      />
+                      <div className="flex h-10 items-center overflow-hidden rounded-xl border border-input bg-background focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-ring/30">
+                        <span className="px-3 text-sm font-medium text-muted-foreground">+212</span>
+                        <input
+                          id="phoneNumber"
+                          value={phoneNumber}
+                          onChange={(event) => setPhoneNumber(normalizeMoroccoPhoneInput(event.target.value))}
+                          placeholder="6XXXXXXXX"
+                          inputMode="numeric"
+                          autoComplete="tel"
+                          className="h-full w-full border-0 bg-transparent px-1.5 pr-3 text-sm outline-none"
+                        />
+                      </div>
                     </div>
                     <div className="space-y-2">
                       <label className="text-xs font-medium text-muted-foreground" htmlFor="deliveryNotes">
@@ -591,7 +641,7 @@ function Index() {
                     size="lg"
                     className="w-full rounded-xl"
                     onClick={confirmOrder}
-                    disabled={cartItems.length === 0}
+                    disabled={!canConfirmOrder}
                   >
                     Confirm Order
                   </Button>

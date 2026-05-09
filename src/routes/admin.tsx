@@ -48,25 +48,19 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
+import {
+  createEntityId,
+  type MasterProductEntity,
+  type OrderEntity,
+  type VendorEntity,
+} from "@/lib/entities";
+import {
+  formatMoroccoPhoneForPayload,
+  isValidMoroccoPhone,
+  normalizeMoroccoPhoneInput,
+} from "@/lib/morocco-phone";
 
 type AdminTab = "overview" | "orders" | "vendors" | "catalog" | "settings";
-type VendorStatus = "Active" | "Offline";
-
-type Vendor = {
-  id: string;
-  storeName: string;
-  ownerName: string;
-  phoneNumber: string;
-  zone: string;
-  status: VendorStatus;
-};
-
-type MasterProduct = {
-  id: string;
-  name: string;
-  category: string;
-  price: number;
-};
 
 const navItems: Array<{ label: string; tab: AdminTab; icon: ComponentType<{ className?: string }> }> = [
   { label: "Overview", tab: "overview", icon: LayoutDashboard },
@@ -76,47 +70,11 @@ const navItems: Array<{ label: string; tab: AdminTab; icon: ComponentType<{ clas
   { label: "Settings", tab: "settings", icon: Settings },
 ];
 
-const initialVendors: Vendor[] = [
-  {
-    id: "v1",
-    storeName: "Atlas Fresh",
-    ownerName: "Youssef Benali",
-    phoneNumber: "06 44 12 88 90",
-    zone: "Casablanca - Maarif",
-    status: "Active",
-  },
-  {
-    id: "v2",
-    storeName: "Rabat Daily",
-    ownerName: "Salma Idrissi",
-    phoneNumber: "06 72 14 56 11",
-    zone: "Rabat - Agdal",
-    status: "Offline",
-  },
-  {
-    id: "v3",
-    storeName: "Marrakech Pantry",
-    ownerName: "Anass El Fassi",
-    phoneNumber: "07 02 37 51 24",
-    zone: "Marrakech - Gueliz",
-    status: "Active",
-  },
-  {
-    id: "v4",
-    storeName: "Tangier Essentials",
-    ownerName: "Imane Chraibi",
-    phoneNumber: "06 39 75 66 48",
-    zone: "Tangier - Malabata",
-    status: "Active",
-  },
-];
+const initialVendors: VendorEntity[] = [];
 
-const initialMasterProducts: MasterProduct[] = [
-  { id: "p1", name: "Organic Tomatoes", category: "Vegetables", price: 14 },
-  { id: "p2", name: "Moroccan Mint", category: "Herbs", price: 6 },
-  { id: "p3", name: "Full Cream Milk", category: "Dairy", price: 12 },
-  { id: "p4", name: "Khobz Standard", category: "Bakery", price: 2 },
-];
+const initialMasterProducts: MasterProductEntity[] = [];
+
+const initialOrders: OrderEntity[] = [];
 
 export const Route = createFileRoute("/admin")({
   validateSearch: (search: Record<string, unknown>) => {
@@ -141,8 +99,9 @@ export const Route = createFileRoute("/admin")({
 
 function AdminPage() {
   const { tab } = Route.useSearch();
-  const [vendors, setVendors] = useState<Vendor[]>(initialVendors);
-  const [masterProducts, setMasterProducts] = useState<MasterProduct[]>(initialMasterProducts);
+  const [vendors, setVendors] = useState<VendorEntity[]>(initialVendors);
+  const [masterProducts, setMasterProducts] = useState<MasterProductEntity[]>(initialMasterProducts);
+  const [orders] = useState<OrderEntity[]>(initialOrders);
   const [isVendorPanelOpen, setIsVendorPanelOpen] = useState(false);
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
 
@@ -165,19 +124,27 @@ function AdminPage() {
     [vendors],
   );
 
+  const totalRevenueMad = useMemo(
+    () => orders.reduce((sum, order) => sum + order.totalMad, 0),
+    [orders],
+  );
+
   const saveVendor = () => {
-    if (!vendorForm.storeName || !vendorForm.ownerName || !vendorForm.phoneNumber || !vendorForm.zone) {
+    const normalizedPhone = normalizeMoroccoPhoneInput(vendorForm.phoneNumber);
+
+    if (!vendorForm.storeName || !vendorForm.ownerName || !vendorForm.zone || !isValidMoroccoPhone(normalizedPhone)) {
       toast.error("Please complete all vendor fields.");
       return;
     }
 
-    const nextVendor: Vendor = {
-      id: crypto.randomUUID(),
+    const nextVendor: VendorEntity = {
+      id: createEntityId(),
       storeName: vendorForm.storeName,
       ownerName: vendorForm.ownerName,
-      phoneNumber: vendorForm.phoneNumber,
+      phoneNumber: formatMoroccoPhoneForPayload(normalizedPhone),
       zone: vendorForm.zone,
       status: vendorForm.isActive ? "Active" : "Offline",
+      createdAt: new Date().toISOString(),
     };
 
     setVendors((current) => [nextVendor, ...current]);
@@ -194,11 +161,12 @@ function AdminPage() {
       return;
     }
 
-    const nextProduct: MasterProduct = {
-      id: crypto.randomUUID(),
+    const nextProduct: MasterProductEntity = {
+      id: createEntityId(),
       name: productForm.name,
       category: productForm.category,
       price: normalizedPrice,
+      createdAt: new Date().toISOString(),
     };
 
     setMasterProducts((current) => [nextProduct, ...current]);
@@ -222,7 +190,13 @@ function AdminPage() {
 
           <main className="space-y-5 p-4 md:p-6">
             <div key={tab} className="animate-in fade-in duration-200">
-              {tab === "overview" ? <OverviewSection activeVendorCount={activeVendorCount} /> : null}
+              {tab === "overview" ? (
+                <OverviewSection
+                  activeVendorCount={activeVendorCount}
+                  totalOrdersToday={orders.length}
+                  totalRevenueMad={totalRevenueMad}
+                />
+              ) : null}
               {tab === "vendors" ? <VendorsSection vendors={vendors} onAddVendor={() => setIsVendorPanelOpen(true)} /> : null}
               {tab === "catalog" ? <CatalogSection products={masterProducts} onAddProduct={() => setIsProductModalOpen(true)} /> : null}
               {tab === "orders" ? <OrdersPlaceholder /> : null}
@@ -270,13 +244,23 @@ function AdminPage() {
               <label htmlFor="phone-number" className="text-sm font-medium text-foreground">
                 Phone Number
               </label>
-              <input
-                id="phone-number"
-                value={vendorForm.phoneNumber}
-                onChange={(event) => setVendorForm((current) => ({ ...current, phoneNumber: event.target.value }))}
-                placeholder="06 XX XX XX XX"
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
-              />
+              <div className="flex h-10 items-center overflow-hidden rounded-md border border-input bg-background focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-ring/30">
+                <span className="px-3 text-sm font-medium text-muted-foreground">+212</span>
+                <input
+                  id="phone-number"
+                  value={vendorForm.phoneNumber}
+                  onChange={(event) =>
+                    setVendorForm((current) => ({
+                      ...current,
+                      phoneNumber: normalizeMoroccoPhoneInput(event.target.value),
+                    }))
+                  }
+                  placeholder="6XXXXXXXX"
+                  inputMode="numeric"
+                  autoComplete="tel"
+                  className="h-full w-full border-0 bg-transparent px-1.5 pr-3 text-sm outline-none"
+                />
+              </div>
             </div>
 
             <div className="space-y-2">
@@ -420,11 +404,19 @@ function AdminSidebar({ activeTab }: { activeTab: AdminTab }) {
   );
 }
 
-function OverviewSection({ activeVendorCount }: { activeVendorCount: number }) {
+function OverviewSection({
+  activeVendorCount,
+  totalOrdersToday,
+  totalRevenueMad,
+}: {
+  activeVendorCount: number;
+  totalOrdersToday: number;
+  totalRevenueMad: number;
+}) {
   const metrics = [
-    { label: "Total Orders Today", value: "1,248", icon: PackageCheck },
+    { label: "Total Orders Today", value: String(totalOrdersToday), icon: PackageCheck },
     { label: "Active Vendors", value: String(activeVendorCount), icon: Store },
-    { label: "Total Revenue", value: "194,320 MAD", icon: CircleDollarSign },
+    { label: "Total Revenue", value: `${totalRevenueMad} MAD`, icon: CircleDollarSign },
   ];
 
   return (
@@ -470,7 +462,7 @@ function OverviewSection({ activeVendorCount }: { activeVendorCount: number }) {
   );
 }
 
-function VendorsSection({ vendors, onAddVendor }: { vendors: Vendor[]; onAddVendor: () => void }) {
+function VendorsSection({ vendors, onAddVendor }: { vendors: VendorEntity[]; onAddVendor: () => void }) {
   return (
     <section className="rounded-lg border border-border bg-card p-4 shadow-sm md:p-5">
       <div className="mb-4 flex items-center justify-between gap-3">
@@ -494,7 +486,14 @@ function VendorsSection({ vendors, onAddVendor }: { vendors: Vendor[]; onAddVend
             </tr>
           </thead>
           <tbody>
-            {vendors.map((vendor) => (
+            {vendors.length === 0 ? (
+              <tr>
+                <td colSpan={4} className="px-4 py-10 text-center text-sm text-muted-foreground">
+                  No vendors yet. Add your first vendor to begin onboarding.
+                </td>
+              </tr>
+            ) : (
+              vendors.map((vendor) => (
               <tr key={vendor.id} className="border-t border-border bg-card">
                 <td className="px-4 py-3 font-medium text-foreground">
                   <div className="space-y-0.5">
@@ -534,7 +533,8 @@ function VendorsSection({ vendors, onAddVendor }: { vendors: Vendor[]; onAddVend
                   </div>
                 </td>
               </tr>
-            ))}
+              ))
+            )}
           </tbody>
         </table>
       </div>
@@ -542,7 +542,7 @@ function VendorsSection({ vendors, onAddVendor }: { vendors: Vendor[]; onAddVend
   );
 }
 
-function CatalogSection({ products, onAddProduct }: { products: MasterProduct[]; onAddProduct: () => void }) {
+function CatalogSection({ products, onAddProduct }: { products: MasterProductEntity[]; onAddProduct: () => void }) {
   return (
     <section className="space-y-4 rounded-lg border border-border bg-card p-4 shadow-sm md:p-5">
       <div className="flex items-center justify-between gap-3">
@@ -558,7 +558,12 @@ function CatalogSection({ products, onAddProduct }: { products: MasterProduct[];
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {products.map((product) => (
+        {products.length === 0 ? (
+          <article className="col-span-full rounded-md border border-dashed border-border bg-muted/30 p-8 text-center text-sm text-muted-foreground">
+            No master products yet. Add your first shared product.
+          </article>
+        ) : (
+          products.map((product) => (
           <article key={product.id} className="rounded-md border border-border bg-background p-3 transition hover:-translate-y-0.5 hover:shadow-sm">
             <div className="mb-3 flex h-24 items-center justify-center rounded-md border border-dashed border-border bg-muted/40">
               <Warehouse className="size-5 text-muted-foreground" />
@@ -567,7 +572,8 @@ function CatalogSection({ products, onAddProduct }: { products: MasterProduct[];
             <p className="mt-1 text-sm text-muted-foreground">{product.category}</p>
             <p className="mt-2 text-sm font-semibold text-primary">{product.price} MAD</p>
           </article>
-        ))}
+          ))
+        )}
       </div>
     </section>
   );
