@@ -369,16 +369,53 @@ function AdminPage() {
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="zone" className="text-sm font-medium text-foreground">
-                Assigned Zone / Neighborhood
+              <label htmlFor="vendor-commune" className="text-sm font-medium text-foreground">
+                Jamaa Tourabiya
               </label>
-              <input
-                id="zone"
-                value={vendorForm.zone}
-                onChange={(event) => setVendorForm((current) => ({ ...current, zone: event.target.value }))}
-                placeholder="e.g. Casablanca - Ain Diab"
+              <select
+                id="vendor-commune"
+                value={vendorForm.communeId}
+                onChange={(event) =>
+                  setVendorForm((current) => ({
+                    ...current,
+                    communeId: event.target.value,
+                    neighborhoodId: "",
+                  }))
+                }
                 className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
-              />
+              >
+                <option value="">Select commune</option>
+                {communeOptions.map((commune) => (
+                  <option key={commune.id} value={commune.id}>
+                    {commune.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-2">
+              <label htmlFor="vendor-neighborhood" className="text-sm font-medium text-foreground">
+                Hay / Douar
+              </label>
+              <select
+                id="vendor-neighborhood"
+                value={vendorForm.neighborhoodId}
+                onChange={(event) =>
+                  setVendorForm((current) => ({
+                    ...current,
+                    neighborhoodId: event.target.value,
+                  }))
+                }
+                disabled={!vendorForm.communeId}
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition disabled:cursor-not-allowed disabled:opacity-60 focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+              >
+                <option value="">Select neighborhood</option>
+                {neighborhoodOptions.map((neighborhood) => (
+                  <option key={neighborhood.id} value={neighborhood.id}>
+                    {neighborhood.name}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="flex items-center justify-between rounded-md border border-border bg-muted/40 p-3">
@@ -656,6 +693,126 @@ function VendorsSection({
             )}
           </tbody>
         </table>
+      </div>
+    </section>
+  );
+}
+
+function ServiceZonesSection({
+  zones,
+  isLoading,
+  form,
+  onFormChange,
+  onSaveCommune,
+  onSaveNeighborhood,
+}: {
+  zones: ServiceZoneTree;
+  isLoading: boolean;
+  form: {
+    communeName: string;
+    neighborhoodCommuneId: string;
+    neighborhoodName: string;
+  };
+  onFormChange: React.Dispatch<
+    React.SetStateAction<{
+      communeName: string;
+      neighborhoodCommuneId: string;
+      neighborhoodName: string;
+    }>
+  >;
+  onSaveCommune: () => void;
+  onSaveNeighborhood: () => void;
+}) {
+  return (
+    <section className="space-y-4 rounded-lg border border-border bg-card p-4 shadow-sm md:p-5">
+      <div>
+        <h2 className="text-base font-semibold text-foreground">Service Zones</h2>
+        <p className="text-sm text-muted-foreground">Define communes and neighborhoods for strict routing.</p>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="space-y-2 rounded-md border border-border bg-background p-3">
+          <label htmlFor="new-commune" className="text-sm font-medium text-foreground">
+            New Jamaa Tourabiya
+          </label>
+          <input
+            id="new-commune"
+            value={form.communeName}
+            onChange={(event) => onFormChange((current) => ({ ...current, communeName: event.target.value }))}
+            placeholder="e.g. Sidi Bernoussi"
+            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+          />
+          <Button variant="hero" className="w-full rounded-md" onClick={onSaveCommune}>
+            Add Commune
+          </Button>
+        </div>
+
+        <div className="space-y-2 rounded-md border border-border bg-background p-3">
+          <label htmlFor="neighborhood-commune" className="text-sm font-medium text-foreground">
+            Commune for New Hay / Douar
+          </label>
+          <select
+            id="neighborhood-commune"
+            value={form.neighborhoodCommuneId}
+            onChange={(event) =>
+              onFormChange((current) => ({
+                ...current,
+                neighborhoodCommuneId: event.target.value,
+              }))
+            }
+            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+          >
+            <option value="">Select commune</option>
+            {zones.map((zone) => (
+              <option key={zone.id} value={zone.id}>
+                {zone.name}
+              </option>
+            ))}
+          </select>
+          <input
+            id="new-neighborhood"
+            value={form.neighborhoodName}
+            onChange={(event) => onFormChange((current) => ({ ...current, neighborhoodName: event.target.value }))}
+            placeholder="e.g. Hay El Farah"
+            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+          />
+          <Button variant="hero" className="w-full rounded-md" onClick={onSaveNeighborhood}>
+            Add Neighborhood / Douar
+          </Button>
+        </div>
+      </div>
+
+      <div className="rounded-md border border-border">
+        <div className="border-b border-border bg-muted/40 px-4 py-2 text-sm font-medium text-foreground">
+          Configured Zones
+        </div>
+        {isLoading ? (
+          <p className="p-4 text-sm text-muted-foreground">Loading service zones...</p>
+        ) : zones.length === 0 ? (
+          <p className="p-4 text-sm text-muted-foreground">No service zones yet.</p>
+        ) : (
+          <div className="space-y-3 p-4">
+            {zones.map((zone) => (
+              <div key={zone.id} className="rounded-md border border-border bg-background p-3">
+                <p className="text-sm font-semibold text-foreground">{zone.name}</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {zone.neighborhoods.length === 0 ? (
+                    <span className="text-xs text-muted-foreground">No neighborhoods yet</span>
+                  ) : (
+                    zone.neighborhoods.map((neighborhood) => (
+                      <span
+                        key={neighborhood.id}
+                        className="rounded-full border border-border bg-muted/50 px-2 py-1 text-xs text-foreground"
+                      >
+                        {neighborhood.name}
+                      </span>
+                    ))
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );
