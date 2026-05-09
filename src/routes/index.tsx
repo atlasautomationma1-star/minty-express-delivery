@@ -708,6 +708,14 @@ function Index() {
             </button>
           </div>
           <div className="mx-auto w-full max-w-6xl px-4 pb-3 sm:hidden">
+            <button
+              type="button"
+              onClick={() => setIsLocationModalOpen(true)}
+              className="mb-2 inline-flex items-center gap-1 rounded-xl border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-muted"
+            >
+              <MapPin className="size-3.5 text-primary" />
+              {selectedLocationLabel}
+            </button>
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <input
