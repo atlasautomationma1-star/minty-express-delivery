@@ -18,6 +18,11 @@ import {
   House,
   Sparkles,
   ShieldCheck,
+  Carrot,
+  Apple,
+  Milk,
+  Croissant,
+  Package,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -27,6 +32,7 @@ import {
   normalizeMoroccoPhoneInput,
 } from "@/lib/morocco-phone";
 import { getCustomerCatalogByNeighborhood } from "@/lib/catalog.functions";
+import type { ProductCategory } from "@/lib/catalog.functions";
 import { listServiceZones } from "@/lib/locations.functions";
 import { createCustomerOrder } from "@/lib/orders.functions";
 import heroImage from "@/assets/morocco-cyclist-hero.jpg";
@@ -60,10 +66,24 @@ export const Route = createFileRoute("/")({
 type Product = {
   id: string;
   name: string;
+  category: ProductCategory;
   price: number;
   measurementUnit: "Kg" | "Liter" | "Piece" | "Pack";
   image: string;
   alt: string;
+};
+
+type CategoryChip = {
+  category: ProductCategory;
+  count: number;
+};
+
+const categoryIconMap: Record<ProductCategory, typeof Carrot> = {
+  Vegetables: Carrot,
+  Fruits: Apple,
+  Dairy: Milk,
+  Bakery: Croissant,
+  Pantry: Package,
 };
 
 type CartItem = Product & {
@@ -84,6 +104,7 @@ function Index() {
   const [deliveryNotes, setDeliveryNotes] = useState("");
   const [selectedCommuneId, setSelectedCommuneId] = useState("");
   const [selectedNeighborhoodId, setSelectedNeighborhoodId] = useState("");
+  const [activeCategory, setActiveCategory] = useState<ProductCategory | null>(null);
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(true);
   const submitOrder = useServerFn(createCustomerOrder);
   const fetchServiceZones = useServerFn(listServiceZones);
@@ -118,8 +139,16 @@ function Index() {
   }, [selectedCommuneId, selectedNeighborhoodId, serviceZones]);
 
   const categories = useMemo(() => {
-    const units = Array.from(new Set((catalogQuery.data?.items ?? []).map((item) => item.measurementUnit)));
-    return units;
+    const counts = new Map<ProductCategory, number>();
+    for (const item of catalogQuery.data?.items ?? []) {
+      counts.set(item.category, (counts.get(item.category) ?? 0) + 1);
+    }
+    return Array.from(counts.entries()).map(
+      ([category, count]): CategoryChip => ({
+        category,
+        count,
+      }),
+    );
   }, [catalogQuery.data]);
 
   const products = useMemo<Product[]>(() => {
@@ -127,12 +156,18 @@ function Index() {
     return rows.map((item) => ({
       id: item.id,
       name: item.name,
+      category: item.category,
       price: item.vendorPrice,
       measurementUnit: item.measurementUnit,
       image: heroImage,
       alt: `${item.name} product image`,
     }));
   }, [catalogQuery.data]);
+
+  const displayedProducts = useMemo(
+    () => (activeCategory ? products.filter((product) => product.category === activeCategory) : products),
+    [activeCategory, products],
+  );
 
   useEffect(() => {
     if (serviceZones.length === 0) {
@@ -410,20 +445,38 @@ function Index() {
         <section className="mx-auto mt-8 w-full max-w-6xl px-4 sm:px-6">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-lg font-semibold tracking-tight">Quick categories</h2>
-            <span className="text-xs font-medium text-muted-foreground">Essentials first</span>
+            <span className="text-xs font-medium text-muted-foreground">
+              {activeCategory ? `${activeCategory} selected` : "Essentials first"}
+            </span>
           </div>
           <div className="category-scroll flex gap-3 overflow-x-auto pb-1">
             {categories.length === 0 ? (
               <span className="text-sm text-muted-foreground">No categories available in your area yet.</span>
             ) : (
-              categories.map((category) => (
-                <span
-                  key={category}
-                  className="surface-panel inline-flex min-w-max items-center gap-2 rounded-xl border border-border px-4 py-3 text-sm font-medium text-surface-foreground"
-                >
-                  {category}
-                </span>
-              ))
+              categories.map((item) => {
+                const Icon = categoryIconMap[item.category];
+                const isActive = activeCategory === item.category;
+
+                return (
+                  <button
+                    type="button"
+                    key={item.category}
+                    onClick={() => setActiveCategory((current) => (current === item.category ? null : item.category))}
+                    className={`inline-flex min-w-max items-center gap-2 rounded-2xl border px-4 py-2.5 text-sm font-medium transition-all duration-200 ${
+                      isActive
+                        ? "border-primary bg-primary/10 text-primary shadow-sm"
+                        : "border-border bg-card text-foreground shadow-sm hover:border-primary/40 hover:text-primary hover:shadow-md"
+                    }`}
+                    aria-pressed={isActive}
+                  >
+                    <Icon className="size-4" />
+                    <span>{item.category}</span>
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                      {item.count}
+                    </span>
+                  </button>
+                );
+              })
             )}
           </div>
         </section>
@@ -435,7 +488,7 @@ function Index() {
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            {products.map((product) => (
+            {displayedProducts.map((product) => (
               <article
                 key={product.id}
                 className="signature-tilt group overflow-hidden rounded-2xl border border-border bg-card"
@@ -472,6 +525,10 @@ function Index() {
               </article>
             ))}
           </div>
+
+          {displayedProducts.length === 0 ? (
+            <p className="mt-4 text-sm text-muted-foreground">No active products available in this category right now.</p>
+          ) : null}
         </section>
 
         <section className="mx-auto mb-10 w-full max-w-6xl px-4 sm:px-6">
