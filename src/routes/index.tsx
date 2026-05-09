@@ -224,6 +224,12 @@ function Index() {
   };
 
   const openCheckout = () => {
+    if (!selectedNeighborhoodId) {
+      setIsLocationModalOpen(true);
+      toast.error("Select your delivery location first.");
+      return;
+    }
+
     setIsCartOpen(false);
     setCheckoutStep("details");
     setIsCheckoutOpen(true);
@@ -335,6 +341,15 @@ function Index() {
                 Bzaf Fresh
               </span>
             </a>
+
+            <button
+              type="button"
+              onClick={() => setIsLocationModalOpen(true)}
+              className="ml-1 hidden items-center gap-1 rounded-xl border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-muted sm:inline-flex"
+            >
+              <MapPin className="size-3.5 text-primary" />
+              {selectedLocationLabel}
+            </button>
 
             <div className="relative ml-auto hidden min-w-0 max-w-md flex-1 sm:block">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -748,6 +763,73 @@ function Index() {
                 </div>
               </>
             )}
+          </section>
+        </div>
+      ) : null}
+
+      {isLocationModalOpen ? (
+        <div className="fixed inset-0 z-[90]">
+          <div className="absolute inset-0 bg-black/50" />
+          <section className="absolute inset-0 flex items-center justify-center px-4">
+            <div className="w-full max-w-md rounded-2xl border border-border bg-background p-5 shadow-2xl">
+              <h2 className="text-lg font-semibold text-foreground">Select Your Delivery Location</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Choose your Jamaa Tourabiya and Hay / Douar before placing orders.
+              </p>
+
+              <div className="mt-4 space-y-3">
+                <div className="space-y-2">
+                  <label htmlFor="location-commune" className="text-xs font-medium text-muted-foreground">
+                    Jamaa Tourabiya
+                  </label>
+                  <select
+                    id="location-commune"
+                    value={selectedCommuneId}
+                    onChange={(event) => {
+                      setSelectedCommuneId(event.target.value);
+                      setSelectedNeighborhoodId("");
+                    }}
+                    className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+                  >
+                    <option value="">Select commune</option>
+                    {serviceZones.map((commune) => (
+                      <option key={commune.id} value={commune.id}>
+                        {commune.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-2">
+                  <label htmlFor="location-neighborhood" className="text-xs font-medium text-muted-foreground">
+                    Hay / Douar
+                  </label>
+                  <select
+                    id="location-neighborhood"
+                    value={selectedNeighborhoodId}
+                    onChange={(event) => setSelectedNeighborhoodId(event.target.value)}
+                    disabled={!selectedCommuneId}
+                    className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none transition disabled:cursor-not-allowed disabled:opacity-60 focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+                  >
+                    <option value="">Select neighborhood</option>
+                    {neighborhoodOptions.map((neighborhood) => (
+                      <option key={neighborhood.id} value={neighborhood.id}>
+                        {neighborhood.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <Button
+                variant="hero"
+                className="mt-5 w-full rounded-xl"
+                onClick={saveLocationSelection}
+                disabled={!selectedCommuneId || !selectedNeighborhoodId || serviceZonesQuery.isLoading}
+              >
+                Confirm Location
+              </Button>
+            </div>
           </section>
         </div>
       ) : null}
