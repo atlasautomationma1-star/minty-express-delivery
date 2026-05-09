@@ -20,6 +20,19 @@ export interface VendorOrder extends EntityBase {
   totalMad: number;
 }
 
+export interface CreateVendorOrderInput {
+  customerName: string;
+  status: VendorOrderStatus;
+  items: VendorOrderItem[];
+  totalMad: number;
+}
+
+export interface CreateVendorOrderItemInput {
+  name: string;
+  quantity: number;
+  unitPriceMad: number;
+}
+
 const ALLOWED_TRANSITIONS: Record<VendorOrderStatus, VendorOrderStatus[]> = {
   placed: ["vendor_accepted", "vendor_rejected"],
   vendor_accepted: ["preparing"],
@@ -44,24 +57,22 @@ export function transitionVendorOrder(order: VendorOrder, nextStatus: VendorOrde
   };
 }
 
-export function createVendorOrder(input: Omit<VendorOrder, "id" | "createdAt" | "updatedAt">) {
+export function createVendorOrder(input: CreateVendorOrderInput): VendorOrder {
   const now = new Date().toISOString();
   return {
     ...input,
     id: createEntityId(),
     createdAt: now,
     updatedAt: now,
-  } satisfies VendorOrder;
+  };
 }
 
-export function createVendorOrderItem(
-  input: Omit<VendorOrderItem, "id" | "createdAt" | "updatedAt">,
-) {
+export function createVendorOrderItem(input: CreateVendorOrderItemInput): VendorOrderItem {
   const now = new Date().toISOString();
   return {
     ...input,
     id: createEntityId(),
     createdAt: now,
     updatedAt: now,
-  } satisfies VendorOrderItem;
+  };
 }
