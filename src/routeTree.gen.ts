@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as VendorLoginRouteImport } from './routes/vendor.login'
+import { Route as VendorDashboardRouteImport } from './routes/vendor.dashboard'
 
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
@@ -28,34 +29,43 @@ const VendorLoginRoute = VendorLoginRouteImport.update({
   path: '/vendor/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VendorDashboardRoute = VendorDashboardRouteImport.update({
+  id: '/vendor/dashboard',
+  path: '/vendor/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/vendor/dashboard': typeof VendorDashboardRoute
   '/vendor/login': typeof VendorLoginRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/vendor/dashboard': typeof VendorDashboardRoute
   '/vendor/login': typeof VendorLoginRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/vendor/dashboard': typeof VendorDashboardRoute
   '/vendor/login': typeof VendorLoginRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/admin' | '/vendor/login'
+  fullPaths: '/' | '/admin' | '/vendor/dashboard' | '/vendor/login'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin' | '/vendor/login'
-  id: '__root__' | '/' | '/admin' | '/vendor/login'
+  to: '/' | '/admin' | '/vendor/dashboard' | '/vendor/login'
+  id: '__root__' | '/' | '/admin' | '/vendor/dashboard' | '/vendor/login'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
+  VendorDashboardRoute: typeof VendorDashboardRoute
   VendorLoginRoute: typeof VendorLoginRoute
 }
 
@@ -82,12 +92,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VendorLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/vendor/dashboard': {
+      id: '/vendor/dashboard'
+      path: '/vendor/dashboard'
+      fullPath: '/vendor/dashboard'
+      preLoaderRoute: typeof VendorDashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
+  VendorDashboardRoute: VendorDashboardRoute,
   VendorLoginRoute: VendorLoginRoute,
 }
 export const routeTree = rootRouteImport
