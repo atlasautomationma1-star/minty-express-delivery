@@ -14,6 +14,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      communes: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
       master_products: {
         Row: {
           created_at: string
@@ -35,6 +53,35 @@ export type Database = {
         }
         Relationships: []
       }
+      neighborhoods: {
+        Row: {
+          commune_id: string
+          created_at: string
+          id: string
+          name: string
+        }
+        Insert: {
+          commune_id: string
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          commune_id?: string
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "neighborhoods_commune_id_fkey"
+            columns: ["commune_id"]
+            isOneToOne: false
+            referencedRelation: "communes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       orders: {
         Row: {
           created_at: string
@@ -43,6 +90,7 @@ export type Database = {
           delivery_notes: string
           id: string
           item_count: number
+          neighborhood_id: string | null
           order_items: Json
           status: string
           total_price: number
@@ -55,6 +103,7 @@ export type Database = {
           delivery_notes: string
           id?: string
           item_count?: number
+          neighborhood_id?: string | null
           order_items?: Json
           status: string
           total_price: number
@@ -67,12 +116,20 @@ export type Database = {
           delivery_notes?: string
           id?: string
           item_count?: number
+          neighborhood_id?: string | null
           order_items?: Json
           status?: string
           total_price?: number
           vendor_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "orders_neighborhood_id_fkey"
+            columns: ["neighborhood_id"]
+            isOneToOne: false
+            referencedRelation: "neighborhoods"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "orders_vendor_id_fkey"
             columns: ["vendor_id"]
@@ -88,6 +145,7 @@ export type Database = {
           created_at: string
           id: string
           is_active: boolean
+          neighborhood_id: string | null
           owner_name: string
           phone_number: string
           store_name: string
@@ -97,6 +155,7 @@ export type Database = {
           created_at?: string
           id?: string
           is_active?: boolean
+          neighborhood_id?: string | null
           owner_name: string
           phone_number: string
           store_name: string
@@ -106,11 +165,20 @@ export type Database = {
           created_at?: string
           id?: string
           is_active?: boolean
+          neighborhood_id?: string | null
           owner_name?: string
           phone_number?: string
           store_name?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "vendors_neighborhood_id_fkey"
+            columns: ["neighborhood_id"]
+            isOneToOne: false
+            referencedRelation: "neighborhoods"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
