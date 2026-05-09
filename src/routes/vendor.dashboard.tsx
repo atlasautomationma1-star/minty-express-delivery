@@ -244,6 +244,9 @@ function VendorDashboardPage() {
               <TabsTrigger value="ready" className="rounded-md">
                 Ready / Delivering ({queue.ready.length})
               </TabsTrigger>
+              <TabsTrigger value="inventory" className="rounded-md">
+                My Inventory ({inventoryItems.length})
+              </TabsTrigger>
             </TabsList>
 
             <TabsContent value="new" className="space-y-3">
@@ -293,6 +296,84 @@ function VendorDashboardPage() {
                     onOpenDetails={() => setSelectedOrderId(order.id)}
                   />
                 ))
+              )}
+            </TabsContent>
+
+            <TabsContent value="inventory" className="space-y-3">
+              {inventoryQuery.isLoading ? (
+                <EmptyQueueState label="Loading inventory..." />
+              ) : inventoryItems.length === 0 ? (
+                <EmptyQueueState label="No master products available yet." />
+              ) : (
+                inventoryItems.map((item) => {
+                  const draft = inventoryDraft[item.id] ?? {
+                    vendorPrice: item.vendorPrice > 0 ? String(item.vendorPrice) : "",
+                    isAvailable: item.isAvailable,
+                  };
+
+                  return (
+                    <article key={item.id} className="rounded-lg border border-border bg-background p-3 shadow-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <p className="text-sm font-semibold text-foreground">{item.name}</p>
+                          <p className="text-xs text-muted-foreground">Unit: {item.measurementUnit}</p>
+                        </div>
+                        <div className="flex items-center gap-2 rounded-md border border-border px-2 py-1.5">
+                          <span className="text-xs text-muted-foreground">Active</span>
+                          <Switch
+                            checked={draft.isAvailable}
+                            onCheckedChange={(checked) =>
+                              setInventoryDraft((current) => ({
+                                ...current,
+                                [item.id]: {
+                                  ...(current[item.id] ?? {
+                                    vendorPrice: item.vendorPrice > 0 ? String(item.vendorPrice) : "",
+                                    isAvailable: item.isAvailable,
+                                  }),
+                                  isAvailable: checked,
+                                },
+                              }))
+                            }
+                          />
+                        </div>
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap items-end gap-3">
+                        <div className="min-w-[220px] flex-1 space-y-1">
+                          <label className="text-xs text-muted-foreground">Your Price (MAD)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={draft.vendorPrice}
+                            onChange={(event) =>
+                              setInventoryDraft((current) => ({
+                                ...current,
+                                [item.id]: {
+                                  ...(current[item.id] ?? {
+                                    vendorPrice: item.vendorPrice > 0 ? String(item.vendorPrice) : "",
+                                    isAvailable: item.isAvailable,
+                                  }),
+                                  vendorPrice: event.target.value,
+                                },
+                              }))
+                            }
+                            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-ring/30"
+                          />
+                        </div>
+
+                        <Button
+                          variant="hero"
+                          className="rounded-md"
+                          onClick={() => handleSaveInventoryItem(item)}
+                          disabled={isSavingInventoryFor === item.id}
+                        >
+                          {isSavingInventoryFor === item.id ? "Saving..." : "Save"}
+                        </Button>
+                      </div>
+                    </article>
+                  );
+                })
               )}
             </TabsContent>
           </Tabs>
