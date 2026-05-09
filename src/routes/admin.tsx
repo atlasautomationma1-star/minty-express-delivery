@@ -1,5 +1,7 @@
 import { useMemo, useState, type ComponentType } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import {
   LayoutDashboard,
   PackageCheck,
@@ -51,7 +53,6 @@ import {
 import {
   createEntityId,
   type MasterProductEntity,
-  type OrderEntity,
   type VendorEntity,
 } from "@/lib/entities";
 import {
@@ -59,6 +60,7 @@ import {
   isValidMoroccoPhone,
   normalizeMoroccoPhoneInput,
 } from "@/lib/morocco-phone";
+import { createVendor, listVendors } from "@/lib/vendors.functions";
 
 type AdminTab = "overview" | "orders" | "vendors" | "catalog" | "settings";
 
@@ -73,8 +75,6 @@ const navItems: Array<{ label: string; tab: AdminTab; icon: ComponentType<{ clas
 const initialVendors: VendorEntity[] = [];
 
 const initialMasterProducts: MasterProductEntity[] = [];
-
-const initialOrders: OrderEntity[] = [];
 
 export const Route = createFileRoute("/admin")({
   validateSearch: (search: Record<string, unknown>) => {
@@ -99,9 +99,16 @@ export const Route = createFileRoute("/admin")({
 
 function AdminPage() {
   const { tab } = Route.useSearch();
-  const [vendors, setVendors] = useState<VendorEntity[]>(initialVendors);
+  const fetchVendors = useServerFn(listVendors);
+  const saveVendorToDatabase = useServerFn(createVendor);
+  const vendorsQuery = useQuery({
+    queryKey: ["admin", "vendors"],
+    queryFn: () => fetchVendors(),
+  });
+
+  const vendors = vendorsQuery.data ?? initialVendors;
+
   const [masterProducts, setMasterProducts] = useState<MasterProductEntity[]>(initialMasterProducts);
-  const [orders] = useState<OrderEntity[]>(initialOrders);
   const [isVendorPanelOpen, setIsVendorPanelOpen] = useState(false);
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
 
@@ -125,11 +132,11 @@ function AdminPage() {
   );
 
   const totalRevenueMad = useMemo(
-    () => orders.reduce((sum, order) => sum + order.totalMad, 0),
-    [orders],
+    () => 0,
+    [],
   );
 
-  const saveVendor = () => {
+  const saveVendor = async () => {
     const normalizedPhone = normalizeMoroccoPhoneInput(vendorForm.phoneNumber);
 
     if (!vendorForm.storeName || !vendorForm.ownerName || !vendorForm.zone || !isValidMoroccoPhone(normalizedPhone)) {
@@ -137,20 +144,25 @@ function AdminPage() {
       return;
     }
 
-    const nextVendor: VendorEntity = {
-      id: createEntityId(),
-      storeName: vendorForm.storeName,
-      ownerName: vendorForm.ownerName,
-      phoneNumber: formatMoroccoPhoneForPayload(normalizedPhone),
-      zone: vendorForm.zone,
-      status: vendorForm.isActive ? "Active" : "Offline",
-      createdAt: new Date().toISOString(),
-    };
+    try {
+      await saveVendorToDatabase({
+        data: {
+          storeName: vendorForm.storeName.trim(),
+          ownerName: vendorForm.ownerName.trim(),
+          phoneNumber: formatMoroccoPhoneForPayload(normalizedPhone),
+          zone: vendorForm.zone.trim(),
+          isActive: vendorForm.isActive,
+        },
+      });
 
-    setVendors((current) => [nextVendor, ...current]);
-    setVendorForm({ storeName: "", ownerName: "", phoneNumber: "", zone: "", isActive: true });
-    setIsVendorPanelOpen(false);
-    toast.success("Vendor saved successfully.");
+      await vendorsQuery.refetch();
+      setVendorForm({ storeName: "", ownerName: "", phoneNumber: "", zone: "", isActive: true });
+      setIsVendorPanelOpen(false);
+      toast.success("Vendor saved successfully.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to save vendor right now.";
+      toast.error(message);
+    }
   };
 
   const saveMasterProduct = () => {
@@ -193,11 +205,17 @@ function AdminPage() {
               {tab === "overview" ? (
                 <OverviewSection
                   activeVendorCount={activeVendorCount}
-                  totalOrdersToday={orders.length}
+                  totalOrdersToday={0}
                   totalRevenueMad={totalRevenueMad}
                 />
               ) : null}
-              {tab === "vendors" ? <VendorsSection vendors={vendors} onAddVendor={() => setIsVendorPanelOpen(true)} /> : null}
+              {tab === "vendors" ? (
+                <VendorsSection
+                  vendors={vendors}
+                  isLoading={vendorsQuery.isLoading}
+                  onAddVendor={() => setIsVendorPanelOpen(true)}
+                />
+              ) : null}
               {tab === "catalog" ? <CatalogSection products={masterProducts} onAddProduct={() => setIsProductModalOpen(true)} /> : null}
               {tab === "orders" ? <OrdersPlaceholder /> : null}
               {tab === "settings" ? <SettingsPlaceholder /> : null}
@@ -462,7 +480,15 @@ function OverviewSection({
   );
 }
 
-function VendorsSection({ vendors, onAddVendor }: { vendors: VendorEntity[]; onAddVendor: () => void }) {
+function VendorsSection({
+  vendors,
+  isLoading,
+  onAddVendor,
+}: {
+  vendors: VendorEntity[];
+  isLoading: boolean;
+  onAddVendor: () => void;
+}) {
   return (
     <section className="rounded-lg border border-border bg-card p-4 shadow-sm md:p-5">
       <div className="mb-4 flex items-center justify-between gap-3">
@@ -486,7 +512,13 @@ function VendorsSection({ vendors, onAddVendor }: { vendors: VendorEntity[]; onA
             </tr>
           </thead>
           <tbody>
-            {vendors.length === 0 ? (
+            {isLoading ? (
+              <tr>
+                <td colSpan={4} className="px-4 py-10 text-center text-sm text-muted-foreground">
+                  Loading vendors...
+                </td>
+              </tr>
+            ) : vendors.length === 0 ? (
               <tr>
                 <td colSpan={4} className="px-4 py-10 text-center text-sm text-muted-foreground">
                   No vendors yet. Add your first vendor to begin onboarding.

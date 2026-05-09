@@ -2,7 +2,6 @@ export interface EntityBase {
   id: string;
   createdAt?: string;
   updatedAt?: string;
-  [key: string]: unknown;
 }
 
 export interface VendorEntity extends EntityBase {
@@ -26,6 +25,7 @@ export interface OrderEntity extends EntityBase {
   status: "pending" | "confirmed" | "delivering" | "completed";
   totalMad: number;
   itemCount: number;
+  userId?: string;
 }
 
 export interface UserEntity extends EntityBase {
